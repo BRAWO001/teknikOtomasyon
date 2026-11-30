@@ -1,8 +1,14 @@
+
 import { useEffect, useMemo, useState } from "react";
 import { getDataAsync } from "@/utils/apiService";
 import { useRouter } from "next/router";
 import SatinAlmaPersonelTalepCard from "@/components/satinalma/SatinAlmaPersonelTalepCard";
 import SatinAlmaPersonelSonYorumPanel from "@/components/satinalma/SatinAlmaPersonelSonYorumPanel";
+
+const TALEP_CINSI_OPTIONS = [
+  { value: "satinAlma", label: "Satın Alma" },
+  { value: "teknikTalep", label: "Teknik Talep" },
+];
 
 function toDateInputValue(d) {
   try {
@@ -56,6 +62,9 @@ export default function SatinAlmaPersonelPage() {
   const [talepNo, setTalepNo] = useState("");
   const [satinAlmaDurumu, setSatinAlmaDurumu] = useState("tum");
 
+  // YENİ: Varsayılan olarak satın alma talepleri
+  const [talepCinsi, setTalepCinsi] = useState("satinAlma");
+
   const [sadeceTumOnaydanGecenler, setSadeceTumOnaydanGecenler] =
     useState(false);
 
@@ -88,6 +97,9 @@ export default function SatinAlmaPersonelPage() {
 
     qs.set("satinAlmaDurumu", satinAlmaDurumu);
 
+    // YENİ: Talep cinsi filtresi
+    qs.set("talepCinsi", talepCinsi);
+
     if (sadeceTumOnaydanGecenler) {
       qs.set("tumOnaylananlar", "true");
     }
@@ -102,6 +114,7 @@ export default function SatinAlmaPersonelPage() {
     start,
     end,
     satinAlmaDurumu,
+    talepCinsi,
     sadeceTumOnaydanGecenler,
   ]);
 
@@ -163,6 +176,7 @@ export default function SatinAlmaPersonelPage() {
     setStart(d.startDate);
     setEnd(d.endDate);
     setSatinAlmaDurumu("tum");
+    setTalepCinsi("satinAlma");
     setSadeceTumOnaydanGecenler(false);
     setPage(1);
   };
@@ -182,7 +196,9 @@ export default function SatinAlmaPersonelPage() {
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                Satın Alma Talepleri
+                {talepCinsi === "teknikTalep"
+                  ? "Teknik Talepler"
+                  : "Satın Alma Talepleri"}
               </div>
 
               <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -221,6 +237,29 @@ export default function SatinAlmaPersonelPage() {
           </div>
 
           <div className="mt-1.5 grid grid-cols-2 gap-1 sm:grid-cols-5">
+
+            {/* YENİ: TALEP CİNSİ */}
+            <div className="flex flex-col gap-0.5">
+              <label className="text-[10px] font-medium text-zinc-500">
+                Talep Cinsi
+              </label>
+
+              <select
+                value={talepCinsi}
+                onChange={(e) => {
+                  setTalepCinsi(e.target.value);
+                  setPage(1);
+                }}
+                className={inputClass}
+              >
+                {TALEP_CINSI_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="flex flex-col gap-0.5 sm:col-span-2">
               <label className="text-[10px] font-medium text-zinc-500">
                 Arama
