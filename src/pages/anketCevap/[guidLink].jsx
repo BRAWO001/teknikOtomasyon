@@ -290,6 +290,11 @@ export default function AnketCevapPage() {
     if (temizTelefon.length !== 10)
       return "Telefon numarası 10 haneli olmalıdır.";
 
+    if (!eposta.trim()) return "E-posta zorunludur.";
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eposta.trim()))
+      return "Geçerli bir e-posta adresi giriniz.";
+
     for (const soru of sorular) {
       const soruId = soru?.id;
       const tip = Number(soru?.soruTipi);
@@ -366,7 +371,7 @@ export default function AnketCevapPage() {
     return {
       adSoyad: adSoyad.trim(),
       telefon: telefon.trim() || null,
-      eposta: eposta.trim() || null,
+      eposta: eposta.trim(),
       cevaplar: payloadCevaplar,
     };
   };
@@ -866,7 +871,7 @@ export default function AnketCevapPage() {
           <div className="mt-6 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950/30">
             <div className="text-sm font-semibold">Katılımcı Bilgileri</div>
             <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Ad Soyad ve telefon zorunludur. Eposta isteğe bağlıdır.
+              Ad Soyad, Telefon ve E-posta zorunludur.
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -912,13 +917,15 @@ export default function AnketCevapPage() {
 
               <div className="md:col-span-2">
                 <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
-                  Eposta
+                  E-posta *
                 </label>
                 <input
+                  type="email"
+                  required
                   value={eposta}
                   onChange={(e) => setEposta(e.target.value)}
                   maxLength={250}
-                  placeholder="Eposta"
+                  placeholder="E-posta"
                   className="h-10 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm shadow-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-800 dark:bg-zinc-950"
                 />
               </div>

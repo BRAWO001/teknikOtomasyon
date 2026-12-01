@@ -72,6 +72,7 @@ export default function VekaletVerPage() {
   const [basvuruGuid, setBasvuruGuid] = useState("");
   const [kod, setKod] = useState("");
   const [sonuc, setSonuc] = useState(null);
+  const [epostaTercihi, setEpostaTercihi] = useState("gmail");
 
   // Backend bolumler API'sinden gelen SiteAdi ile tekil site seçenekleri oluşturulur.
   // SiteId yalnızca API sorguları için kullanılır, ekranda gösterilmez.
@@ -291,6 +292,78 @@ export default function VekaletVerPage() {
       setError(errorText(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  const vekaletLink = read(sonuc, "vekaletGuidQrLink", "VekaletGuidQrLink");
+
+  function epostaIleGonder() {
+    setError("");
+    let belgeLinki;
+    try {
+      if (!vekaletLink) throw new Error();
+      const url = new URL(vekaletLink, window.location.origin);
+      if (!["https:", "http:"].includes(url.protocol)) throw new Error();
+      belgeLinki = url.href;
+    } catch {
+      setError("Geçerli vekâlet bağlantısı alınamadı. E-posta hazırlanamadı.");
+      return;
+    }
+
+    const alici = "eos@eosyonetim.com.tr";
+    const veren = `${read(info, "adi", "Adi") ?? ""} ${read(info, "soyadi", "Soyadi") ?? ""}`.trim();
+    const vekil = `${form.vekaletVerilenAd.trim()} ${form.vekaletVerilenSoyad.trim()}`;
+    const siteAdi = siteler.find((x) => x.siteId === Number(siteId))?.siteAdi || "-";
+    const bolumBilgileri = siteBolumleri
+      .filter((x) => seciliBolumler.includes(Number(read(x, "daireMeskenBolumId", "DaireMeskenBolumId"))))
+      .map((x) => `${read(x, "blokAdi", "BlokAdi") || "Blok belirtilmemiş"} / Daire ${read(x, "daireNo", "DaireNo") ?? "-"} (Bağımsız bölüm: ${read(x, "bagimsizBolumNo", "BagimsizBolumNo") ?? read(x, "daireMeskenBolumId", "DaireMeskenBolumId")})`)
+      .join("; ");
+    const vekaletNo = read(sonuc, "id", "Id") ?? "-";
+    const konu = "Genel Kurul Toplantısı – Vekâlet Bildirimi";
+    const mesaj = [
+      "Sayın EOS Yönetim Yetkilileri,",
+      "",
+      "İlgili genel kurul toplantısında, aşağıda bilgileri bulunan kişiyi bağımsız bölümüm/bölümlerim adına vekil olarak tayin ettiğimi bildiririm.",
+      "",
+      `Site: ${siteAdi}`,
+      `Toplantı: ${read(seciliToplanti, "toplantiAdi", "ToplantiAdi") ?? "-"}`,
+      `Toplantı tarihi: ${formatDate(read(seciliToplanti, "toplantiTarihi", "ToplantiTarihi"))}`,
+      "",
+      `Vekâlet veren: ${veren}`,
+      `Vekâlet verilen: ${vekil}`,
+      `Bağımsız bölümler: ${bolumBilgileri || "-"}`,
+      `Vekâlet numarası: ${vekaletNo}`,
+      "",
+      "Elektronik ortamda oluşturmuş olduğum vekâlete aşağıdaki bağlantı üzerinden ulaşabilirsiniz.",
+      "",
+      "Vekâlet belgesi ve doğrulama bağlantısı:",
+      belgeLinki,
+      "",
+      "Bilgilerinize sunarım.",
+      "",
+      "Saygılarımla,",
+      veren,
+    ].join("\r\n");
+
+    const to = encodeURIComponent(alici);
+    const subject = encodeURIComponent(konu);
+    const body = encodeURIComponent(mesaj);
+
+    if (epostaTercihi === "gmail") {
+      window.open(
+        `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${subject}&body=${body}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    } else if (epostaTercihi === "outlook") {
+      window.open(
+        `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${subject}&body=${body}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    } else {
+      // Apple Mail veya cihazda tanımlı varsayılan e-posta uygulaması.
+      window.location.href = `mailto:${alici}?subject=${subject}&body=${body}`;
     }
   }
 
@@ -623,7 +696,7 @@ export default function VekaletVerPage() {
             </section>
 
             {step === "form" && (
-              <div className="flex justify-end">
+              <div className="flex flex-col sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   disabled={busy || Boolean(apiBilgiHatasi) || toplantiLoading}
@@ -698,7 +771,7 @@ export default function VekaletVerPage() {
                 <button
                   type="button"
                   disabled={busy}
-                  className={`${buttonClass} mt-4`}
+                  className={`${buttonClass} mt-4 w-full sm:w-auto`}
                   onClick={tamamla}
                 >
                   {busy ? "Kaydediliyor..." : "Vekâleti kesin olarak oluştur"}
@@ -706,7 +779,7 @@ export default function VekaletVerPage() {
               </section>
             )}
             {isDone && (
-              <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-900 dark:bg-emerald-950/20">
+              <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 sm:p-6 dark:border-emerald-900 dark:bg-emerald-950/20">
                 <h2 className="text-lg font-bold text-emerald-800 dark:text-emerald-200">
                   Vekâlet başarıyla oluşturuldu
                 </h2>
@@ -717,10 +790,73 @@ export default function VekaletVerPage() {
                   Doğrulama kodu:{" "}
                   {read(sonuc, "vekaletGuidCode", "VekaletGuidCode")}
                 </p>
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-4 rounded-2xl border border-emerald-200 bg-white p-3 sm:p-5 dark:border-emerald-900 dark:bg-zinc-900">
+                  <div role="alert" className="rounded-xl border border-orange-300 bg-orange-50 p-4 text-orange-900 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
+                    <div className="flex items-center gap-2 font-bold">
+                      <svg aria-hidden="true" className="h-6 w-6 shrink-0 text-orange-600 dark:text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.5L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                        <path d="M12 9v4m0 3h.01" />
+                      </svg>
+                      Hukuki Bilgilendirme
+                    </div>
+                    <p className="mt-2 font-bold">E-posta gönderimi zorunludur.</p>
+                    <p className="mt-2 text-sm leading-relaxed">
+                      Hukuki gerekçeler nedeniyle oluşturmuş olduğunuz vekâletin,
+                      kendi e-posta adresiniz üzerinden yönetimimize gönderilmesi
+                      zorunludur. Lütfen aşağıdaki e-posta uygulamalarından birini
+                      seçerek gönderim işlemini tamamlayınız.
+                    </p>
+                  </div>
+                  <h3 className="mt-5 font-semibold">E-posta uygulamanızı seçiniz</h3>
+                  <p className="mt-3 break-all rounded-xl bg-zinc-100 p-3 text-sm dark:bg-zinc-800">
+                    Alıcı: <strong>eos@eosyonetim.com.tr</strong>
+                  </p>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {[
+                      ["gmail", "Gmail"],
+                      ["icloud", "iCloud / Apple Mail"],
+                      ["outlook", "Outlook / Hotmail"],
+                      ["other", "Varsayılan e-posta uygulaması"],
+                    ].map(([key, label]) => (
+                      <label
+                        key={key}
+                        className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm font-medium ${epostaTercihi === key ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/30" : "border-zinc-200 dark:border-zinc-700"}`}
+                      >
+                        <input
+                          type="radio"
+                          name="epostaTercihi"
+                          value={key}
+                          checked={epostaTercihi === key}
+                          onChange={() => setEpostaTercihi(key)}
+                          className="h-5 w-5 shrink-0 accent-emerald-600"
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className={`${buttonClass} mt-4 min-h-14 w-full text-base sm:w-auto`}
+                    disabled={!vekaletLink}
+                    onClick={epostaIleGonder}
+                  >
+                    {epostaTercihi === "gmail" ? "Gmail ile gönder" : epostaTercihi === "outlook" ? "Outlook ile gönder" : epostaTercihi === "icloud" ? "Apple Mail ile gönder" : "E-posta ile gönder"}
+                  </button>
+                  {!vekaletLink && (
+                    <p className="mt-2 text-xs text-red-600 dark:text-red-300">
+                      Vekâlet bağlantısı alınamadığı için e-posta hazırlanamadı.
+                    </p>
+                  )}
+                  <p className="mt-3 text-xs text-zinc-500">
+                    Alıcı, konu, vekâlet bilgileri ve bağlantı otomatik hazırlanır.
+                    Açılan e-posta ekranında Gönder düğmesine basmanız gerekmektedir.
+                    Apple Mail seçeneği cihazınızın varsayılan e-posta uygulamasını açar.
+                  </p>
+                </div>
+                <div className="mt-4 grid gap-3 sm:flex sm:flex-wrap">
                   {read(sonuc, "vekaletGuidQrLink", "VekaletGuidQrLink") && (
                     <a
-                      className={buttonClass}
+                      className={`${buttonClass} flex min-h-12 items-center justify-center text-center`}
                       href={read(
                         sonuc,
                         "vekaletGuidQrLink",
@@ -734,7 +870,7 @@ export default function VekaletVerPage() {
                   )}
                   <button
                     type="button"
-                    className="rounded-xl border border-emerald-300 px-4 py-3 text-sm"
+                    className="min-h-12 rounded-xl border border-emerald-300 px-4 py-3 text-sm font-medium"
                     onClick={() => router.reload()}
                   >
                     Yeni vekâlet oluştur
