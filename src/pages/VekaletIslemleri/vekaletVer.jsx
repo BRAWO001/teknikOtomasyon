@@ -72,7 +72,7 @@ export default function VekaletVerPage() {
   const [basvuruGuid, setBasvuruGuid] = useState("");
   const [kod, setKod] = useState("");
   const [sonuc, setSonuc] = useState(null);
-  const [epostaTercihi, setEpostaTercihi] = useState("gmail");
+  const [epostaTercihi, setEpostaTercihi] = useState("icloud");
 
   // Backend bolumler API'sinden gelen SiteAdi ile tekil site seçenekleri oluşturulur.
   // SiteId yalnızca API sorguları için kullanılır, ekranda gösterilmez.
@@ -349,13 +349,7 @@ export default function VekaletVerPage() {
     const subject = encodeURIComponent(konu);
     const body = encodeURIComponent(mesaj);
 
-    if (epostaTercihi === "gmail") {
-      window.open(
-        `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${subject}&body=${body}`,
-        "_blank",
-        "noopener,noreferrer",
-      );
-    } else if (epostaTercihi === "outlook") {
+    if (epostaTercihi === "outlook") {
       window.open(
         `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${subject}&body=${body}`,
         "_blank",
@@ -813,8 +807,7 @@ export default function VekaletVerPage() {
                   </p>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     {[
-                      ["gmail", "Gmail"],
-                      ["icloud", "iCloud / Apple Mail"],
+                      ["icloud", "Gmail / iCloud / Apple Mail"],
                       ["outlook", "Outlook / Hotmail"],
                       ["other", "Varsayılan e-posta uygulaması"],
                     ].map(([key, label]) => (
@@ -840,7 +833,7 @@ export default function VekaletVerPage() {
                     disabled={!vekaletLink}
                     onClick={epostaIleGonder}
                   >
-                    {epostaTercihi === "gmail" ? "Gmail ile gönder" : epostaTercihi === "outlook" ? "Outlook ile gönder" : epostaTercihi === "icloud" ? "Apple Mail ile gönder" : "E-posta ile gönder"}
+                    {epostaTercihi === "outlook" ? "Outlook ile gönder" : "E-posta uygulaması ile gönder"}
                   </button>
                   {!vekaletLink && (
                     <p className="mt-2 text-xs text-red-600 dark:text-red-300">
@@ -850,7 +843,7 @@ export default function VekaletVerPage() {
                   <p className="mt-3 text-xs text-zinc-500">
                     Alıcı, konu, vekâlet bilgileri ve bağlantı otomatik hazırlanır.
                     Açılan e-posta ekranında Gönder düğmesine basmanız gerekmektedir.
-                    Apple Mail seçeneği cihazınızın varsayılan e-posta uygulamasını açar.
+                    Gmail / iCloud / Apple Mail seçeneği cihazınızın e-posta uygulamasını açar. Cihazınız destekliyorsa Gmail veya diğer yüklü uygulamaları seçebilirsiniz.
                   </p>
                 </div>
                 <div className="mt-4 grid gap-3 sm:flex sm:flex-wrap">
