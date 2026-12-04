@@ -537,12 +537,7 @@ export default function SatinalmaHeaderCard({
         </div>
       </div>
 
-      {/* ====================================================
-          İŞ EMRİ EŞLEME DRAWER
-
-          Bir sonraki adımda componenti oluşturduğumuzda
-          aşağıdaki bloğu aktif edeceğiz.
-      ==================================================== */}
+    
 
      
       <IsEmriEslemeDrawer
@@ -558,13 +553,6 @@ export default function SatinalmaHeaderCard({
         }
       />
       
-
-      {/* ====================================================
-          İŞ EMRİ DETAY DRAWER
-
-          Bir sonraki adımda componenti oluşturduğumuzda
-          aşağıdaki bloğu aktif edeceğiz.
-      ==================================================== */}
 
       
       <IsEmriDetayDrawer
