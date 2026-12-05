@@ -430,7 +430,15 @@ export default function TeknikMudurPage() {
                         YK.İletiler
                       </button>
 
-                      <button
+                      
+                    </>
+                  )}
+
+
+                  
+                  {(personel?.id === 4 || personel?.id === 20 || personel?.id === 147  ) && (
+                    <>
+                    <button
                         onClick={handleGünlükRaporlar}
                         className={`group w-full justify-center cursor-pointer ${ui.btnBase} ${ui.btnSm} border border-indigo-200 bg-gradient-to-r from-indigo-50 to-blue-50 text-indigo-800 shadow-sm hover:from-indigo-100 hover:to-blue-100 dark:border-indigo-900/60 dark:from-indigo-950/35 dark:to-blue-950/35 dark:text-indigo-200`}
                       >
@@ -445,8 +453,18 @@ export default function TeknikMudurPage() {
                         </svg>
                         Günlük Raporlar
                       </button>
+
+                    
                     </>
                   )}
+
+
+
+
+
+
+
+
 
 
                   {/* // ===== TEKNİK MÜDÜR RAPORLAR GRUBU  */}
