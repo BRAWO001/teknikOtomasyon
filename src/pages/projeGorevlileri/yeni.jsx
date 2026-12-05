@@ -2,11 +2,16 @@
 
 
 
+
+
+
+
 // src/pages/satinalma/yeni.jsx
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/router";
 import { getCookie as getClientCookie } from "@/utils/cookieService";
 import { getDataAsync, postDataAsync } from "@/utils/apiService";
+import MetaWhatsAppBildirim, { sendSatinAlmaWhatsApp } from "@/components/MetaWhatsAppBildirim";
 
 /* ========================
    Upload endpoints
@@ -476,6 +481,30 @@ export default function YeniSatinAlmaPage() {
 
   // ✅ Kaydet sonrası akış: önce talep oluşsun, panel pending bağlasın, sonra redirect
   const [saveRequested, setSaveRequested] = useState(false);
+  const [whatsAppStatus, setWhatsAppStatus] = useState("idle");
+  const [whatsAppResult, setWhatsAppResult] = useState(null);
+  const [whatsAppError, setWhatsAppError] = useState("");
+  const [whatsAppCount, setWhatsAppCount] = useState(0);
+  const [whatsAppConfirmed, setWhatsAppConfirmed] = useState(false);
+  const whatsAppStartedRef = useRef(false);
+
+  const handleWhatsAppBildirim = async (id, ids) => {
+    if (whatsAppStartedRef.current) return;
+    whatsAppStartedRef.current = true;
+    setWhatsAppCount(ids.length);
+    if (!ids.length) { setWhatsAppStatus("skipped"); return; }
+    setWhatsAppStatus("sending");
+    try {
+      if (!id) throw new Error("Talep ID bulunamadı.");
+      const result = await sendSatinAlmaWhatsApp(id, ids);
+      if (!Array.isArray(result?.sonuclar ?? result?.Sonuclar)) throw new Error("Gönderim sonucu alınamadı.");
+      setWhatsAppResult(result);
+      setWhatsAppStatus("done");
+    } catch (err) {
+      setWhatsAppError(err?.message || "Gönderim sonucu alınamadı.");
+      setWhatsAppStatus("error");
+    }
+  };
 
   // Upload panel status (redirect bekleme)
   const [panelStatus, setPanelStatus] = useState({
@@ -618,7 +647,7 @@ export default function YeniSatinAlmaPage() {
     const defaultId = 20; // 👈 seçili gelmesini istediğin PersonelId
 
     const exists = (onayciCandidates || []).some(
-      (p) => (p?.id ?? p?.Id) === defaultId,
+      (p) => Number(p?.id ?? p?.Id) === defaultId,
     );
 
     if (exists) {
@@ -704,7 +733,7 @@ export default function YeniSatinAlmaPage() {
   // - 10sn watchdog (takılma olursa)
   // ------------------------------------------------------
   useEffect(() => {
-    if (!saveRequested) return;
+    if (!saveRequested || !whatsAppConfirmed || whatsAppStatus === "sending" || whatsAppStatus === "idle") return;
 
     // önce talepId gelsin
     if (!panelStatus.hasTalepId) return;
@@ -737,6 +766,8 @@ export default function YeniSatinAlmaPage() {
     };
   }, [
     saveRequested,
+    whatsAppConfirmed,
+    whatsAppStatus,
     panelStatus.hasTalepId,
     panelStatus.uploading,
     panelStatus.attaching,
@@ -749,7 +780,7 @@ export default function YeniSatinAlmaPage() {
   // ------------------------------------------------------
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!personel) return;
+    if (!personel || sending || saveRequested || whatsAppStartedRef.current) return;
 
     setError(null);
 
@@ -770,7 +801,7 @@ export default function YeniSatinAlmaPage() {
       return;
     }
 
-    const onayciPersonelIdler = (selectedOnayciIds || []).filter((id) => id != null);
+    const onayciPersonelIdler = [...new Set((selectedOnayciIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
 
     if (isProcurementLike) {
       if (teknikTalepVarMi && !teknikAciklama.trim()) {
@@ -887,6 +918,7 @@ export default function YeniSatinAlmaPage() {
         ]);
 
         // ✅ Kaydet başarılı → redirect akışını başlat
+        void handleWhatsAppBildirim(createdId, onayciPersonelIdler);
         setSaveRequested(true);
       } catch (err) {
         console.error("SATINALMA CREATE ERROR:", err);
@@ -930,6 +962,7 @@ export default function YeniSatinAlmaPage() {
       setTalepCinsi("");
       setAciklama("");
 
+      void handleWhatsAppBildirim(createdId, onayciPersonelIdler);
       setSaveRequested(true);
     } catch (err) {
       console.error("TALEP CREATE ERROR:", err);
@@ -953,7 +986,9 @@ export default function YeniSatinAlmaPage() {
               panelStatus.attaching ||
               panelStatus.pendingCount > 0
                 ? "Dosyalar talebe bağlanıyor... (bitince yönlendirileceksiniz)"
-                : "1 saniye içinde ana sayfaya yönlendiriliyorsunuz..."}
+                : whatsAppStatus === "sending"
+                  ? "WhatsApp bildirimleri gönderiliyor..."
+                  : whatsAppConfirmed ? "Ana sayfaya yönlendiriliyorsunuz..." : "WhatsApp sonucunu aşağıdan inceleyebilirsiniz."}
             </div>
           </div>
         </div>
@@ -1157,7 +1192,7 @@ export default function YeniSatinAlmaPage() {
               ) : (
                 <div className="flex flex-wrap gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-2">
                   {onayciCandidates.map((p) => {
-                    const id = p.id ?? p.Id;
+                    const id = Number(p.id ?? p.Id);
                     const ad = p.ad ?? p.Ad;
                     const soyad = p.soyad ?? p.Soyad;
                     const rolAd = p.rolAd ?? p.RolAd;
@@ -1188,6 +1223,19 @@ export default function YeniSatinAlmaPage() {
                 </div>
               )}
             </div>
+
+            <MetaWhatsAppBildirim
+              count={saveRequested ? whatsAppCount : selectedOnayciIds.length}
+              status={whatsAppStatus}
+              result={whatsAppResult}
+              error={whatsAppError}
+            />
+            {saveRequested && ["done", "error", "skipped"].includes(whatsAppStatus) && (
+              <button type="button" disabled={whatsAppConfirmed} onClick={() => setWhatsAppConfirmed(true)}
+                className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">
+                Tamam, Ana Sayfaya Dön
+              </button>
+            )}
 
             {/* Açıklama */}
             <div className="space-y-1.5">
