@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { getDataAsync } from "@/utils/apiService";
 
+import HizliIsEmriDrawer from "@/components/satinalma/HizliIsEmriDrawer";
 import IsEmriEslemeDrawer from "@/components/satinalma/IsEmriEslemeDrawer";
 import IsEmriDetayDrawer from "@/components/satinalma/IsEmriDetayDrawer";
+
+
 
 function formatTR(iso) {
   if (!iso) return "-";
@@ -65,6 +68,7 @@ export default function SatinalmaHeaderCard({
   teknikAciklama,
 }) {
   const router = useRouter();
+  const [hizliIsEmriOpen, setHizliIsEmriOpen] = useState(false);
 
   // =====================================================
   // SATIN ALMA / İŞ EMRİ EŞLEME
@@ -208,11 +212,8 @@ export default function SatinalmaHeaderCard({
   // =====================================================
 
   const handleNewIsEmri = () => {
-    window.open(
-      "/teknikIsEmriEkle",
-      "_blank",
-      "noopener,noreferrer"
-    );
+    if (!id || eslemeLoading || eslemeError || esleme) return;
+    setHizliIsEmriOpen(true);
   };
 
   // =====================================================
@@ -338,6 +339,7 @@ export default function SatinalmaHeaderCard({
             <button
               type="button"
               onClick={handleNewIsEmri}
+              disabled={!id || eslemeLoading || !!eslemeError || !!esleme}
               className="group inline-flex h-5 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-1 text-[10px] font-extrabold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98]"
               title="Hızlı iş emri oluştur"
             >
@@ -540,6 +542,19 @@ export default function SatinalmaHeaderCard({
     
 
      
+      {hizliIsEmriOpen && (
+        <HizliIsEmriDrawer
+          satinAlmaId={id}
+          site={site}
+          aciklama={aciklama}
+          onClose={() => setHizliIsEmriOpen(false)}
+          onSuccess={() => {
+            setHizliIsEmriOpen(false);
+            router.reload();
+          }}
+        />
+      )}
+
       <IsEmriEslemeDrawer
         open={isEmriEslemeDrawerOpen}
         satinAlmaId={id}

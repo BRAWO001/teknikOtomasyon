@@ -40,6 +40,36 @@ export default function IsEmriDetayPage() {
   const { id } = router.query;
   const [isKasaModalOpen, setIsKasaModalOpen] = useState(false);
   const [record, setRecord] = useState(null);
+  const [eslesenTalepler, setEslesenTalepler] = useState([]);
+  const [eslemeLoading, setEslemeLoading] = useState(false);
+  const [eslemeError, setEslemeError] = useState("");
+
+  // Satın alma detay sayfasının gerçek route'u farklıysa yalnızca burayı değiştir.
+  const getTalepDetayUrl = (talepId) => `/satinalma/teklifler/${talepId}`;
+
+  useEffect(() => {
+    if (!router.isReady || !id || Array.isArray(id)) return;
+    let active = true;
+    setEslesenTalepler([]);
+    setEslemeLoading(true);
+    setEslemeError("");
+
+    const loadTalepler = async () => {
+      try {
+        const data = await getDataAsync(
+          `satinalma-is-emri-esleme/is-emri/${id}/talepler`
+        );
+        if (!Array.isArray(data)) throw new Error("Talep listesi alınamadı.");
+        if (active) setEslesenTalepler(data);
+      } catch (err) {
+        if (active) setEslemeError(err?.message || "Eşleşen talepler alınamadı.");
+      } finally {
+        if (active) setEslemeLoading(false);
+      }
+    };
+    loadTalepler();
+    return () => { active = false; };
+  }, [id, router.isReady]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -256,12 +286,11 @@ export default function IsEmriDetayPage() {
 
               {/* İstersen butonların durduğu mini satır (mobilde taşma olmaz) */}
               <div className="flex w-full items-center justify-end gap-2">
-
                 {currentRol === 90 && (
                   <button
                     type="button"
                     onClick={() => setIsKasaModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-200 px-3 py-1.5 text-[11px] font-semibold text-zinc-900 transition hover:bg-zinc-300 
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-200 px-3 py-1.5 text-[11px] font-semibold text-zinc-900 transition hover:bg-zinc-300 
                dark:bg-zinc-800 dark:text-white dark:hover:bg-zinc-700"
                   >
                     💼 Kasa Kaydı
@@ -346,7 +375,52 @@ export default function IsEmriDetayPage() {
           {/* ANA KART */}
           <div className="mx-auto w-full max-w-6xl rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 print:shadow-none print:border-0 print:rounded-none print:p-0">
             <IsEmriDetayHeader
-              kod={kod}
+              kod={
+                !eslemeLoading && !eslemeError && eslesenTalepler.length > 0 ? (
+                  <>
+                    {kod}
+
+<span className="ml-3 inline-flex flex-wrap items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-zinc-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-zinc-200">
+  <span>Eşleşen Talep</span>
+
+  {eslesenTalepler.map((talep) => {
+    const talepId = talep.id ?? talep.Id;
+
+    if (!talepId) return null;
+
+    return (
+      <a
+        key={talepId}
+        href={getTalepDetayUrl(talepId)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 font-bold text-zinc-900 transition hover:text-emerald-700 hover:underline dark:text-zinc-100 dark:hover:text-emerald-400"
+      >
+        #{talepId}
+
+        <svg
+          className="h-3 w-3"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"
+          />
+        </svg>
+      </a>
+    );
+  })}
+</span>
+
+                  </>
+                ) : (
+                  kod
+                )
+              }
               kod_2={kod_2}
               kod_3={kod_3}
               kisaBaslik={kisaBaslik}
