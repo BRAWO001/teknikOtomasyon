@@ -628,6 +628,9 @@ export default function VekaletVerPage() {
                             {read(x, "bagimsizBolumNo", "BagimsizBolumNo") ??
                               id}
                           </span>
+                          <span className={`mt-1 inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium ${Number(read(x, "hissedarSayisi", "HissedarSayisi")) > 1 ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+                            Hissedar sayısı: {read(x, "hissedarSayisi", "HissedarSayisi") ?? "-"}
+                          </span>
                         </span>
                       </label>
                     );
