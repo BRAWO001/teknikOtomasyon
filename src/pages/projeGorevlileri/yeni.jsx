@@ -6,7 +6,12 @@
 
 
 
-// src/pages/satinalma/yeni.jsx
+
+
+
+
+
+// src/pages/projeGorevlilleri/yeni.jsx
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/router";
 import { getCookie as getClientCookie } from "@/utils/cookieService";
@@ -447,7 +452,6 @@ export default function YeniSatinAlmaPage() {
 
   // Teknik Talep (Not_3 / Not_4)
   const [teknikTalepVarMi, setTeknikTalepVarMi] = useState(false);
-  const [teknikAciklama, setTeknikAciklama] = useState("");
 
   // Malzeme istemiyorum
   const [malzemeIstemiyorum, setMalzemeIstemiyorum] = useState(false);
@@ -674,7 +678,7 @@ export default function YeniSatinAlmaPage() {
 
     if (!isProcurementLike) {
       setTeknikTalepVarMi(false);
-      setTeknikAciklama("");
+
       setMalzemeIstemiyorum(false);
 
       setMalzemeler([
@@ -804,7 +808,7 @@ export default function YeniSatinAlmaPage() {
     const onayciPersonelIdler = [...new Set((selectedOnayciIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
 
     if (isProcurementLike) {
-      if (teknikTalepVarMi && !teknikAciklama.trim()) {
+      if (teknikTalepVarMi && !aciklama.trim()) {
         setError("Teknik talep seçildi. Teknik açıklama zorunludur.");
         return;
       }
@@ -877,7 +881,7 @@ export default function YeniSatinAlmaPage() {
         onayciPersonelIdler: onayciPersonelIdler.length ? onayciPersonelIdler : null,
 
         not_3: teknikTalepVarMi ? "Evet" : "Hayır",
-        not_4: teknikTalepVarMi ? teknikAciklama.trim() : null,
+        not_4: teknikTalepVarMi ? aciklama.trim() : null,
 
         malzemeler: malzemeIstemiyorum ? null : cleanedMalzemeler,
       };
@@ -902,7 +906,7 @@ export default function YeniSatinAlmaPage() {
         setAciklama("");
 
         setTeknikTalepVarMi(false);
-        setTeknikAciklama("");
+
         setMalzemeIstemiyorum(false);
 
         setMalzemeler([
@@ -1121,7 +1125,7 @@ export default function YeniSatinAlmaPage() {
                         setTeknikTalepVarMi(checked);
 
                         if (!checked) {
-                          setTeknikAciklama("");
+
                           setMalzemeIstemiyorum(false);
                         }
                       }}
@@ -1169,9 +1173,10 @@ export default function YeniSatinAlmaPage() {
                       </label>
                       <textarea
                         rows={3}
-                        value={teknikAciklama}
+                        value={aciklama}
+                        required
                         disabled={freezeForm}
-                        onChange={(e) => setTeknikAciklama(e.target.value)}
+                        onChange={(e) => setAciklama(e.target.value)}
                         className="w-full resize-y rounded-md border border-zinc-300 px-2 py-1.5 text-sm text-zinc-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-60"
                       />
                     </div>
@@ -1238,18 +1243,20 @@ export default function YeniSatinAlmaPage() {
             )}
 
             {/* Açıklama */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-zinc-700">
-                Açıklama
-              </label>
-              <textarea
-                rows={3}
-                value={aciklama}
-                disabled={freezeForm}
-                onChange={(e) => setAciklama(e.target.value)}
-                className="w-full resize-y rounded-md border border-zinc-300 px-2 py-1.5 text-sm text-zinc-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-60"
-              />
-            </div>
+            {!teknikTalepVarMi && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-zinc-700">
+                  Açıklama
+                </label>
+                <textarea
+                  rows={3}
+                  value={aciklama}
+                  disabled={freezeForm}
+                  onChange={(e) => setAciklama(e.target.value)}
+                  className="w-full resize-y rounded-md border border-zinc-300 px-2 py-1.5 text-sm text-zinc-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-60"
+                />
+              </div>
+            )}
 
             {/* ✅ Belge/Görsel yükleme: her zaman burada kalsın (UNMOUNT YOK) */}
             <div className="pt-2">
