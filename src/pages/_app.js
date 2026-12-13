@@ -1,5 +1,5 @@
 import "@/styles/globals.css";
-// pilotapisrc.compilotapisrc.com          pilotapisrc.com            pilotapisrc.com
+// eosapiservice.xyzeosapiservice.xyz          eosapiservice.xyz            eosapiservice.xyz
 export default function App({ Component, pageProps }) {
   return <Component {...pageProps} />;
 }

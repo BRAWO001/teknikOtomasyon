@@ -7,7 +7,7 @@ import { roleGuard } from "@/utils/roleGuard";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
-  "https://pilotapisrc.com/api";
+  "https://eosapiservice.xyz/api";
 
 const PUBLIC_DUYURU_BASE_URL =
   process.env.NEXT_PUBLIC_DUYURU_BASE_URL ||
