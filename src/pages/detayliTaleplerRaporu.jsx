@@ -154,6 +154,7 @@ export default function DetayliTaleplerRaporuPage() {
    */
   const [tamamlandi, setTamamlandi] = useState("");
 
+  const [talepNo, setTalepNo] = useState("");
   const [notArama, setNotArama] = useState("");
   const [onayciAdi, setOnayciAdi] = useState("");
   const [talepEdenAdi, setTalepEdenAdi] = useState("");
@@ -175,6 +176,11 @@ export default function DetayliTaleplerRaporuPage() {
 
     queryParams.set("page", String(page));
     queryParams.set("pageSize", String(pageSize));
+
+    const talepId = talepNo.trim().replace(/^TL-\s*/i, "");
+    if (talepNo.trim()) {
+      queryParams.set("talepId", /^[0-9]+$/.test(talepId) && Number(talepId) <= 2147483647 ? talepId : "0");
+    }
 
     if (siteId) {
       queryParams.set("siteId", String(siteId));
@@ -222,11 +228,11 @@ export default function DetayliTaleplerRaporuPage() {
      * Tarihler ayrı ayrı gönderilebilir.
      */
 
-    if (start) {
+    if (start && !talepNo.trim()) {
       queryParams.set("startDate", start);
     }
 
-    if (end) {
+    if (end && !talepNo.trim()) {
       queryParams.set("endDate", end);
     }
 
@@ -234,6 +240,7 @@ export default function DetayliTaleplerRaporuPage() {
   }, [
     page,
     pageSize,
+    talepNo,
     siteId,
     talepCinsi,
     teknikTalep,
@@ -339,6 +346,7 @@ export default function DetayliTaleplerRaporuPage() {
     setSatinAlindi("");
     setTamamlandi("");
 
+    setTalepNo("");
     setNotArama("");
     setOnayciAdi("");
     setTalepEdenAdi("");
@@ -420,6 +428,24 @@ export default function DetayliTaleplerRaporuPage() {
 
         {/* Filtreler */}
         <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+          {/* Talep numarası */}
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
+              Talep No Ara
+            </label>
+            <input
+              type="text"
+              value={talepNo}
+              onChange={(event) => {
+                setTalepNo(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Talep numarası..."
+              title="Talep numarası aramasında tarih filtresi uygulanmaz."
+              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            />
+          </div>
+
           {/* Site */}
           <div className="min-w-0 flex flex-col gap-0.5">
             <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">

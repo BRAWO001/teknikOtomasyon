@@ -1,10 +1,5 @@
-
-
-
-
-
 // pages/yoneticiRaporu.jsx
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { getDataAsync } from "@/utils/apiService";
 import { useRouter } from "next/router";
 import YoneticiRaporuIsEmriCard from "@/components/yoneticiRaporu/YoneticiRaporuIsEmriCard";
@@ -19,7 +14,7 @@ export const getServerSideProps = (ctx) =>
 
 
 
-const SUREC_OPTIONS = ["İncelemede", "Kontrol Ediliyor", "Tamamlandı"];
+const SUREC_OPTIONS = ["İncelemede", "Kontrol Edildi", "Tamamlandı"];
 
 export default function YoneticiRaporuPage() {
   const router = useRouter();
@@ -35,6 +30,14 @@ export default function YoneticiRaporuPage() {
   const [isEmriTotalCount, setIsEmriTotalCount] = useState(0);
 
   const [siteId, setSiteId] = useState("");
+  const [siteIds, setSiteIds] = useState(null);
+  const allSiteIds = useMemo(() => sites.map(s => String(s.id ?? s.Id)), [sites]);
+  const selectedSiteIds = siteIds ?? allSiteIds;
+  const [siteOpen, setSiteOpen] = useState(false);
+  const [idmSurecDurumu, setIdmSurecDurumu] = useState("");
+  const [ciktiAlindiMi, setCiktiAlindiMi] = useState("");
+  const [talepEslesmesiVar, setTalepEslesmesiVar] = useState("");
+  const [durumKod, setDurumKod] = useState("");
   const [personelId, setPersonelId] = useState("");
   const [pySurecDurumu, setPySurecDurumu] = useState("");
   const [otmSurecDurumu, setOtmSurecDurumu] = useState("");
@@ -80,7 +83,15 @@ export default function YoneticiRaporuPage() {
     if (ogmSurecDurumu) qs.set("ogmSurecDurumu", ogmSurecDurumu);
     if (arama.trim()) qs.set("arama", arama.trim());
     if (seriKod.trim()) qs.set("seriKod", seriKod.trim());
-    if (siteId) qs.set("siteId", String(siteId));
+    if (siteIds !== null) {
+      if (siteIds.length) siteIds.forEach(id => qs.append("siteIds", id));
+      else qs.append("siteIds", "0");
+    }
+    else if (siteId) qs.set("siteId", String(siteId));
+    if (idmSurecDurumu) qs.set("idmSurecDurumu", idmSurecDurumu);
+    if (ciktiAlindiMi) qs.set("ciktiAlindiMi", ciktiAlindiMi);
+    if (talepEslesmesiVar) qs.set("talepEslesmesiVar", talepEslesmesiVar);
+    if (durumKod) qs.set("durumKod", durumKod);
 
     if (start && end) {
       qs.set("start", start);
@@ -97,25 +108,29 @@ export default function YoneticiRaporuPage() {
     ogmSurecDurumu,
     arama,
     seriKod,
-    siteId,
+    siteId, siteIds, idmSurecDurumu, ciktiAlindiMi, talepEslesmesiVar, durumKod,
     start,
     end,
   ]);
 
+  const requestSeq = useRef(0);
   async function loadIsEmri() {
+    const seq = ++requestSeq.current;
     setIsEmriLoading(true);
     try {
       const res = await getDataAsync(isEmriEndpoint);
+      if (seq !== requestSeq.current) return;
       setIsEmriItems(res?.items || []);
       setIsEmriTotalPages(res?.totalPages || 1);
       setIsEmriTotalCount(res?.totalCount || 0);
     } catch (e) {
+      if (seq !== requestSeq.current) return;
       console.error("IsEmri YoneticiRaporu GET hata:", e);
       setIsEmriItems([]);
       setIsEmriTotalPages(1);
       setIsEmriTotalCount(0);
     } finally {
-      setIsEmriLoading(false);
+      if (seq === requestSeq.current) setIsEmriLoading(false);
     }
   }
 
@@ -131,7 +146,17 @@ export default function YoneticiRaporuPage() {
 
         if (cancelled) return;
 
-        if (siteRes.status === "fulfilled") setSites(siteRes.value || []);
+        if (siteRes.status === "fulfilled") {
+          const sortedSites = [...(siteRes.value || [])].sort((a, b) =>
+            String(a.ad ?? a.Ad ?? "").trim().localeCompare(
+              String(b.ad ?? b.Ad ?? "").trim(),
+              "tr-TR",
+              { sensitivity: "base", numeric: true }
+            )
+          );
+
+          setSites(sortedSites);
+        }
         else console.error("SITES FETCH ERROR:", siteRes.reason);
 
         if (perRes.status === "fulfilled") setPersoneller(perRes.value || []);
@@ -160,6 +185,11 @@ export default function YoneticiRaporuPage() {
     setArama("");
     setSeriKod("");
     setSiteId("");
+    setSiteIds(null);
+    setIdmSurecDurumu("");
+    setCiktiAlindiMi("");
+    setTalepEslesmesiVar("");
+    setDurumKod("");
     setStart("");
     setEnd("");
     setIsEmriPage(1);
@@ -178,7 +208,15 @@ export default function YoneticiRaporuPage() {
     if (ogmSurecDurumu) qs.set("ogmSurecDurumu", ogmSurecDurumu);
     if (arama.trim()) qs.set("arama", arama.trim());
     if (seriKod.trim()) qs.set("seriKod", seriKod.trim());
-    if (siteId) qs.set("siteId", String(siteId));
+    if (siteIds !== null) {
+      if (siteIds.length) siteIds.forEach(id => qs.append("siteIds", id));
+      else qs.append("siteIds", "0");
+    }
+    else if (siteId) qs.set("siteId", String(siteId));
+    if (idmSurecDurumu) qs.set("idmSurecDurumu", idmSurecDurumu);
+    if (ciktiAlindiMi) qs.set("ciktiAlindiMi", ciktiAlindiMi);
+    if (talepEslesmesiVar) qs.set("talepEslesmesiVar", talepEslesmesiVar);
+    if (durumKod) qs.set("durumKod", durumKod);
 
     if (start && end) {
       qs.set("start", start);
@@ -235,9 +273,22 @@ export default function YoneticiRaporuPage() {
     }
   };
 
+  const paginationItems = useMemo(() => {
+    const total = Math.max(1, isEmriTotalPages);
+    const pages = [...new Set([1, total, ...Array.from(
+      { length: 5 }, (_, i) => isEmriPage + i - 2
+    ).filter(p => p >= 1 && p <= total)])].sort((a, b) => a - b);
+    const result = [];
+    pages.forEach((p, i) => {
+      if (i && p - pages[i - 1] > 1) result.push(`gap-${p}`);
+      result.push(p);
+    });
+    return result;
+  }, [isEmriPage, isEmriTotalPages]);
+
   return (
-    <div className="p-3 space-y-3">
-      <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="p-1.5 space-y-2">
+      <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
@@ -311,7 +362,30 @@ export default function YoneticiRaporuPage() {
         ) : null}
 
         <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-2 dark:border-zinc-800 dark:bg-zinc-950/40">
-          <div className="flex flex-wrap items-end gap-2">
+          <button type="button" aria-expanded={siteOpen} onClick={() => setSiteOpen(v => !v)}
+            className="mb-1 cursor-pointer rounded border border-zinc-300 px-2 py-1 text-[11px] font-semibold dark:border-zinc-700">
+            {siteOpen ? "▴" : "▾"} Çoklu Site Seçimi ({selectedSiteIds.length})
+          </button>
+          {siteOpen && (
+            <div className="mb-2 rounded border border-zinc-200 p-1 dark:border-zinc-700">
+              <button type="button" onClick={() => { setSiteId(""); setSiteIds(null); setIsEmriPage(1); }} className="mb-1 cursor-pointer text-[11px] text-sky-600 hover:underline">Tümünü seç</button>
+              <button type="button" onClick={() => { setSiteId(""); setSiteIds([]); setIsEmriPage(1); }} className="ml-2 cursor-pointer text-[11px] text-zinc-500 hover:underline">Seçimleri temizle</button>
+              <div className="grid max-h-40 grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-3 lg:grid-cols-5">
+                {sites.map(s => {
+                  const id = String(s.id ?? s.Id);
+                  const selected = selectedSiteIds;
+                  return <label key={id} className="flex cursor-pointer min-w-0 items-center gap-1 rounded px-1 py-0.5 text-[11px]">
+                    <input type="checkbox" className="cursor-pointer" checked={selected.includes(id)} onChange={e => {
+                      setSiteIds(e.target.checked ? [...selected, id] : selected.filter(x => x !== id));
+                      setSiteId(""); setIsEmriPage(1);
+                    }} />
+                    <span className="truncate" title={s.ad ?? s.Ad}>{s.ad ?? s.Ad}</span>
+                  </label>;
+                })}
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap items-end gap-1.5">
             <div className="min-w-[150px] flex-1">
               <label className="mb-1 block text-[11px] text-zinc-500">
                 Personel
@@ -322,7 +396,7 @@ export default function YoneticiRaporuPage() {
                   setPersonelId(e.target.value);
                   setIsEmriPage(1);
                 }}
-                className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-7 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               >
                 <option value="">Tümü</option>
                 {personeller.map((p) => {
@@ -347,9 +421,10 @@ export default function YoneticiRaporuPage() {
                 value={siteId}
                 onChange={(e) => {
                   setSiteId(e.target.value);
+                  setSiteIds(e.target.value ? [e.target.value] : null);
                   setIsEmriPage(1);
                 }}
-                className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-7 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               >
                 <option value="">Tümü</option>
                 {sites.map((s) => (
@@ -368,7 +443,7 @@ export default function YoneticiRaporuPage() {
                   setPySurecDurumu(e.target.value);
                   setIsEmriPage(1);
                 }}
-                className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-7 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               >
                 <option value="">Tümü</option>
                 {SUREC_OPTIONS.map((x) => (
@@ -389,7 +464,7 @@ export default function YoneticiRaporuPage() {
                   setOtmSurecDurumu(e.target.value);
                   setIsEmriPage(1);
                 }}
-                className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-7 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               >
                 <option value="">Tümü</option>
                 {SUREC_OPTIONS.map((x) => (
@@ -410,7 +485,7 @@ export default function YoneticiRaporuPage() {
                   setOgmSurecDurumu(e.target.value);
                   setIsEmriPage(1);
                 }}
-                className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-7 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               >
                 <option value="">Tümü</option>
                 {SUREC_OPTIONS.map((x) => (
@@ -421,9 +496,24 @@ export default function YoneticiRaporuPage() {
               </select>
             </div>
 
+            {[
+              ["İDM", idmSurecDurumu, setIdmSurecDurumu, SUREC_OPTIONS.map(x => [x,x])],
+              ["Çıktı", ciktiAlindiMi, setCiktiAlindiMi, [["true","Alındı"],["false","Alınmadı"]]],
+              ["Talep", talepEslesmesiVar, setTalepEslesmesiVar, [["true","Var"],["false","Yok"]]],
+              ["Durum", durumKod, setDurumKod, [["10","Beklemede"],["30","Devam Ediyor"],["50","Malzeme Temini"],["90","İptal"],["100","İş Bitirildi"]]],
+            ].map(([label, value, setter, options]) => (
+              <div key={label} className="min-w-[95px] flex-1">
+                <label className="mb-1 block text-[11px] text-zinc-500">{label}</label>
+                <select value={value} onChange={e => { setter(e.target.value); setIsEmriPage(1); }}
+                  className="h-7 w-full rounded-md border border-zinc-300 bg-white px-1 text-[11px] dark:border-zinc-700 dark:bg-zinc-950">
+                  <option value="">Tümü</option>
+                  {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+                </select>
+              </div>
+            ))}
             <div className="min-w-[180px] flex-[1.2]">
               <label className="mb-1 block text-[11px] text-zinc-500">
-                Başlık / Açıklama
+                Başlık / Açıklama / Not
               </label>
               <input
                 type="text"
@@ -432,8 +522,8 @@ export default function YoneticiRaporuPage() {
                   setArama(e.target.value);
                   setIsEmriPage(1);
                 }}
-                placeholder="Metin ara"
-                className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                placeholder="Not dahil metin ara"
+                className="h-7 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
             </div>
 
@@ -449,7 +539,7 @@ export default function YoneticiRaporuPage() {
                   setIsEmriPage(1);
                 }}
                 placeholder="Seri kod ara"
-                className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-7 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
             </div>
 
@@ -464,7 +554,7 @@ export default function YoneticiRaporuPage() {
                   setStart(e.target.value);
                   setIsEmriPage(1);
                 }}
-                className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-7 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
             </div>
 
@@ -479,7 +569,7 @@ export default function YoneticiRaporuPage() {
                   setEnd(e.target.value);
                   setIsEmriPage(1);
                 }}
-                className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-7 w-full rounded-md border border-zinc-300 bg-white px-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
             </div>
 
@@ -487,7 +577,7 @@ export default function YoneticiRaporuPage() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="h-8 rounded-md border border-zinc-300 bg-white px-3 text-[12px] font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                className="h-7 rounded-md border border-zinc-300 bg-white px-3 text-[12px] font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 Sıfırla
               </button>
@@ -495,7 +585,7 @@ export default function YoneticiRaporuPage() {
               <button
                 type="button"
                 onClick={loadIsEmri}
-                className="h-8 rounded-md border border-sky-200 bg-sky-50 px-3 text-[12px] font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-900 dark:bg-sky-900/30 dark:text-sky-200 dark:hover:bg-sky-900/45"
+                className="h-7 rounded-md border border-sky-200 bg-sky-50 px-3 text-[12px] font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-900 dark:bg-sky-900/30 dark:text-sky-200 dark:hover:bg-sky-900/45"
               >
                 Yenile
               </button>
@@ -532,10 +622,28 @@ export default function YoneticiRaporuPage() {
             type="button"
             disabled={isEmriPage <= 1}
             onClick={() => setIsEmriPage((p) => Math.max(1, p - 1))}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className="cursor-pointer disabled:cursor-not-allowed rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
             ◀ Önceki
           </button>
+
+          {paginationItems.map((p) => typeof p === "number" ? (
+            <button
+              key={p}
+              type="button"
+              aria-current={p === isEmriPage ? "page" : undefined}
+              onClick={() => setIsEmriPage(p)}
+              className={`h-6 min-w-6 cursor-pointer rounded-md border px-1.5 text-[11px] font-semibold ${
+                p === isEmriPage
+                  ? "border-sky-600 bg-sky-600 text-white"
+                  : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              }`}
+            >
+              {p}
+            </button>
+          ) : (
+            <span key={p} className="px-0.5 text-[11px] text-zinc-500">…</span>
+          ))}
 
           <button
             type="button"
@@ -543,7 +651,7 @@ export default function YoneticiRaporuPage() {
             onClick={() =>
               setIsEmriPage((p) => Math.min(isEmriTotalPages, p + 1))
             }
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className="cursor-pointer disabled:cursor-not-allowed rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
             Sonraki ▶
           </button>

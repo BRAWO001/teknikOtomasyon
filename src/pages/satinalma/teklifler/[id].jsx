@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getDataAsync, postDataAsync } from "@/utils/apiService";
 import { getCookie as getClientCookie } from "@/utils/cookieService";
 import Head from "next/head";
+import SatinalmaTalepYazdir from "@/components/satinalma/SatinalmaTalepYazdir";
 
 import SatinalmaShareLinkBar from "@/components/SatinalmaShareLinkBar";
 import SatinalmaHeaderCard from "@/components/SatinalmaHeaderCard";
@@ -490,6 +491,14 @@ const DosyaTile = ({ d, mode }) => {
 
           {/* SAĞ AKSİYONLAR */}
           <div className="flex items-center gap-2">
+            <SatinalmaTalepYazdir
+              data={data}
+              id={id}
+              localNot1={localNot1}
+              localNot4={localNot4}
+              localNot5={localNot5}
+            />
+
             {/* Geri */}
             <button
               type="button"

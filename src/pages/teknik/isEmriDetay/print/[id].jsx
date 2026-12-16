@@ -1,8 +1,3 @@
-
-
-
-
-
 // pages/teknik/isEmriDetay/print/[id].jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
@@ -243,6 +238,7 @@ function PrintIsEmriDosyalar({
   maxItems = 60,
   boxH = 95,
   gapPx = 3,
+  title = "Dosyalar / Fotoğraflar",
 }) {
   const items = useMemo(() => {
     const raw = Array.isArray(dosyalar) ? dosyalar : [];
@@ -253,7 +249,7 @@ function PrintIsEmriDosyalar({
           key: d?.id ?? d?.Id ?? idx,
           url,
           name: getFileName(d),
-          isImage: url ? isImageUrl(url) : false,
+          isImage: url ? (isImageUrl(url) || isImageUrl(getFileName(d))) : false,
           ext: url ? extOf(url) : "",
         };
       })
@@ -269,7 +265,7 @@ function PrintIsEmriDosyalar({
     <section className="mt-1 rounded border border-zinc-300 bg-white p-1">
       <div className="mb-[2px] flex items-center justify-between">
         <div className="text-[10px] font-extrabold text-zinc-900">
-          Dosyalar / Fotoğraflar
+          {title}
         </div>
 
         {hidden > 0 && (
@@ -316,7 +312,7 @@ function PrintIsEmriDosyalar({
                   style={{
                     width: "100%",
                     height: "100%",
-                    objectFit: "cover",      // kutuyu doldurur
+                    objectFit: "contain",      // kutuyu doldurur
                     objectPosition: "center",// tam ortadan kırpar
                     display: "block",
                   }}
@@ -364,7 +360,7 @@ function PrintIsEmriDosyalar({
 }
 
 function PrintIsEmriNotlar({ notlar = [] }) {
-  if (!notlar?.length) return null;
+  if (!notlar?.length) return <section className="mt-1 rounded border border-zinc-300 p-1 text-[10px]">Notlar: Not girilmedi.</section>;
 
   return (
     <section className="mt-1 rounded border border-zinc-300 bg-white p-1">
@@ -456,9 +452,9 @@ function PrintIsEmriMalzemeler({ malzemeler = [], kdvIncluded = true }) {
       <div className="mb-[2px] flex items-end justify-between gap-2">
         <div>
           <div className="text-[10px] font-extrabold text-zinc-900">Malzeme</div>
-          <div className="text-[8px] text-zinc-600">
+          <div className="print-genel-tutar text-[12px] font-bold text-black">
             Genel Tutar:{" "}
-            <span className="font-bold">
+            <span className="print-genel-tutar-deger text-[15px] font-extrabold">
               ₺ {(kdvIncluded ? grossToplam : netToplam).toFixed(2)}
             </span>{" "}
             <span className="text-[8px] text-zinc-500">
@@ -478,7 +474,7 @@ function PrintIsEmriMalzemeler({ malzemeler = [], kdvIncluded = true }) {
               <th className="py-[2px] px-1 text-right">Adet</th>
               <th className="py-[2px] px-1 text-right">Birim</th>
               <th className="py-[2px] px-1 text-right">Net</th>
-              <th className="py-[2px] pl-1 text-right">KDV</th>
+              <th className="py-[2px] pl-1 text-right">KDV Dahil</th>
             </tr>
           </thead>
           <tbody>
@@ -527,7 +523,7 @@ function PrintIsEmriImzalar({
         
       </div>
 
-      <div className="grid grid-cols-3 gap-1">
+      <div className="grid grid-cols-2 gap-1">
         {labels.map((label, i) => (
           <div key={i} className="rounded border border-zinc-200 bg-zinc-50 p-1">
             <div className="text-[9px] font-bold text-zinc-900">{label}</div>
@@ -550,6 +546,28 @@ function PrintIsEmriImzalar({
   );
 }
 
+function PrintIsEmriSurecNotlari({ record }) {
+  const rows = [
+    ["Proje Yöneticisi", "ProjeYonetici"],
+    ["Teknik Müdür", "OperasyonTeknikMudur"],
+    ["İdari Müdür", "IdariMudur"],
+  ];
+  const read = (key) => pickAny(record, key[0].toLowerCase() + key.slice(1), key);
+  return (
+    <section className="mt-1 rounded border border-zinc-300 p-1">
+      <div className="text-[10px] font-extrabold">Yönetici Süreç Notları</div>
+      <div className="grid grid-cols-3 gap-1">
+        {rows.map(([label, key]) => (
+          <div key={key} className="rounded border border-zinc-300 p-1">
+            <div className="text-[9px] font-bold">{label} — {read(key + "SurecDurumu") || "-"}</div>
+            <div className="whitespace-pre-wrap break-words text-[10px]">{read(key + "SurecNotu") || "Not girilmedi."}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /* ========= PAGE ========= */
 export default function IsEmriPrintPage() {
   const router = useRouter();
@@ -558,31 +576,56 @@ export default function IsEmriPrintPage() {
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const [talepler, setTalepler] = useState([]);
+  const [talepError, setTalepError] = useState("");
 
   const kdvIncluded = true;
 
   useEffect(() => {
-    if (!id) return;
+    if (!router.isReady || !id || Array.isArray(id)) return;
+    let active = true;
     (async () => {
+      setLoading(true);
+      setErr("");
+      setTalepError("");
+      setTalepler([]);
       try {
-        setLoading(true);
-        setErr("");
         const data = await getDataAsync(`is-emirleri/${id}`);
-        setRecord(data || null);
-      } catch (e) {
-        setErr(e?.message || "Veri alınamadı.");
-      } finally {
-        setLoading(false);
-      }
+        if (!data) throw new Error("Kayıt yok.");
+        if (!active) return;
+        setRecord(data);
+        try {
+          const list = await getDataAsync(`satinalma-is-emri-esleme/is-emri/${id}/talepler`);
+          if (!Array.isArray(list)) throw new Error("Talep listesi alınamadı.");
+          const ids = [...new Set(list.map(t => t.id ?? t.Id).filter(Boolean))];
+          const details = await Promise.all(ids.map(async (talepId) => {
+            try {
+              const detail = await getDataAsync(`satinalma/${talepId}`);
+              if (!detail) throw new Error("Talep alınamadı.");
+              const files = detail.dosyalar ?? detail.Dosyalar ?? [];
+              const invoice = detail.not_2 ?? detail.Not_2;
+              return { talepId, files: [...files, ...(invoice && !files.some(f => getFileUrl(f) === invoice) ? [{ url: invoice, dosyaAdi: "Fatura" }] : [])] };
+            } catch { return { talepId, files: [], error: true }; }
+          }));
+          if (active) setTalepler(details);
+        } catch { if (active) setTalepError("Eşleşen talepler alınamadı."); }
+      } catch (e) { if (active) setErr(e?.message || "Veri alınamadı."); }
+      finally { if (active) setLoading(false); }
     })();
-  }, [id]);
+    return () => { active = false; };
+  }, [id, router.isReady]);
 
-  // otomatik yazdır
+  // Belgeler ve görseller hazır olduğunda otomatik yazdır.
   useEffect(() => {
-    if (!record) return;
-    const t = setTimeout(() => window.print(), 350);
-    return () => clearTimeout(t);
-  }, [record]);
+    if (loading || err || !record) return;
+    let active = true;
+    const t = setTimeout(async () => {
+      const images = Array.from(document.querySelectorAll(".print-root img"));
+      await Promise.all(images.map(img => img.decode ? img.decode().catch(() => {}) : Promise.resolve()));
+      if (active) window.print();
+    }, 350);
+    return () => { active = false; clearTimeout(t); };
+  }, [record, loading, err]);
 
   const ui = useMemo(() => {
     if (!record) return null;
@@ -643,15 +686,24 @@ export default function IsEmriPrintPage() {
             aciklama_2={aciklama_2}
           />
 
+          <PrintIsEmriSurecNotlari record={record} />
+
           {/* ✅ Görseller (5li sabit + ortalı) */}
           <PrintIsEmriDosyalar
             dosyalar={dosyalar}
-            maxItems={60}
+            maxItems={Infinity}
             boxH={95}
             gapPx={3}
             fit="cover"
           />
 
+          {talepError && <div className="text-[9px]">{talepError}</div>}
+          {talepler.map(t => (
+            <React.Fragment key={t.talepId}>
+              {t.files.length ? <PrintIsEmriDosyalar dosyalar={t.files} title={`Talep #${t.talepId} — Belgeler / Fotoğraflar`} maxItems={Infinity} boxH={95} gapPx={3} /> :
+                <div className="mt-1 text-[9px]">Talep #{t.talepId}: {t.error ? "Belgeler alınamadı." : "Belge bulunmuyor."}</div>}
+            </React.Fragment>
+          ))}
           {/* ✅ Notlar metni TAM */}
           <PrintIsEmriNotlar notlar={notlar} />
 
@@ -662,13 +714,13 @@ export default function IsEmriPrintPage() {
 
           {/* ✅ İMZA (en altta) */}
           <PrintIsEmriImzalar
-            labels={["İşin Ücreti","Teknik Müdür ( Ön Kontrol )", "Genel Müdür ( Onay )"]}
+            labels={["Teknik Müdür ( Ön Kontrol )", "Genel Müdür ( Onay )"]}
             linesH={78}
           />
         </div>
       </div>
     );
-  }, [record]);
+  }, [record, talepler, talepError]);
 
   if (loading) return <div className="p-2 text-[11px]">Yükleniyor...</div>;
   if (err || !record) return <div className="p-2 text-[11px] text-red-700">{err || "Kayıt yok."}</div>;
@@ -685,6 +737,9 @@ export default function IsEmriPrintPage() {
             line-height: 1.12 !important;
             box-shadow: none !important;
           }
+
+          .print-root .print-genel-tutar { font-size: 12px !important; font-weight: 700; }
+          .print-root .print-genel-tutar-deger { font-size: 15px !important; font-weight: 800; }
 
           /* buton vs zaten yok */
           button { display: none !important; }

@@ -130,12 +130,12 @@ export default function LoginPage() {
           {/* SAĞ TARAF – LOGIN */}
           <div className="rounded-3xl border border-slate-200 bg-white p-9 shadow-2xl">
             <div className="mb-6 flex justify-evenly flex-row items-center gap-2">
-              {/* <div className="text-[12px] font-semibold tracking-widest text-slate-500">
+              <div className="text-[12px] font-semibold tracking-widest text-slate-500">
                 GİRİŞ
-              </div> */}
-              <div className="text-[12px] font-bold tracking-widest text-red-600 animate-pulse">
+              </div>
+              {/* <div className="text-[12px] font-bold tracking-widest text-red-600 animate-pulse">
   SİSTEM BAKIM ÇALIŞMASI YAPILMAKTADIR
-</div>
+</div> */}
               
             </div>
 

@@ -170,14 +170,14 @@ export default function SakinLoginPage() {
           {/* SAĞ TARAF */}
           <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-2xl md:p-9">
             <div className="mb-6 flex flex-col items-center justify-center gap-2">
-              {/* <div className="text-[12px] font-semibold tracking-[0.25em] text-slate-500">
+              <div className="text-[12px] font-semibold tracking-[0.25em] text-slate-500">
                 SAKİN GİRİŞİ
-              </div> */}
+              </div>
 
-              <div className="text-[12px] font-bold tracking-widest text-red-600 animate-pulse">
+              {/* <div className="text-[12px] font-bold tracking-widest text-red-600 animate-pulse">
   SİSTEM BAKIM ÇALIŞMASI YAPILMAKTADIR
 </div>
-
+ */}
               
             </div>
 

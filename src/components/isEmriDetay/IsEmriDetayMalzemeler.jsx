@@ -46,7 +46,7 @@ export default function IsEmriDetayMalzemeler({
             onClick={onAddMalzeme}
             className="rounded-full border border-zinc-300 bg-white px-2 py-0.5 text-[10px] text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
-            Malzeme ekle
+            Malzeme / işçilik
           </button>
         </div>
       </div>

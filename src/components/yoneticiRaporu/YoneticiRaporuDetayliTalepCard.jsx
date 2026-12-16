@@ -42,31 +42,6 @@ function formatMoneyTR(value, currency) {
   }
 }
 
-function onayDurumClass(durum) {
-  const v = String(durum || "").toLowerCase();
-
-  if (v.includes("onaylandı") || v.includes("onaylandi"))
-    return "bg-emerald-500";
-
-  if (v.includes("reddedildi"))
-    return "bg-rose-500";
-
-  if (v.includes("beklemede"))
-    return "bg-amber-500";
-
-  return "bg-zinc-400";
-}
-
-function dosyaChip(varMi) {
-  return varMi ? "Var" : "Yok";
-}
-
-function dosyaClass(varMi) {
-  return varMi
-    ? "bg-sky-100 text-sky-700 dark:bg-sky-900/35 dark:text-sky-200"
-    : "bg-zinc-200 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-100";
-}
-
 function satinAlindiChip(not1) {
   if (!not1) return "—";
   const v = String(not1).toLowerCase();
@@ -124,11 +99,11 @@ export default function YoneticiRaporuDetayliTalepCard({
       "Talep",
       "Site / Talep Eden",
       "Açıklama",
-      "Teknik Açıklama",
       "Teklif",
-      "Satın Alma",
       "Onaycılar",
-      "Dosya",
+      "Satın Alma",
+      "İş Emri",
+      "Belge",
       "Süreç",
     ],
     []
@@ -141,7 +116,7 @@ export default function YoneticiRaporuDetayliTalepCard({
 
   return (
     <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <table className="min-w-[1250px] w-full border-collapse text-[10px]">
+      <table className="min-w-[1050px] w-full border-collapse text-[10px]">
         <thead className="sticky top-0 z-10 bg-zinc-100 dark:bg-zinc-800">
           <tr>
             {headers.map((h, index) => (
@@ -162,7 +137,6 @@ export default function YoneticiRaporuDetayliTalepCard({
             const globalIndex = (page - 1) * pageSize + i + 1;
 
             const not1 = r?.not_1 ?? r?.Not_1;
-            const not4 = r?.not_4 ?? r?.Not_4;
             const not5 = r?.not_5 ?? r?.Not_5;
 
             const siteAdi = r?.siteAdi ?? r?.SiteAdi;
@@ -181,8 +155,9 @@ export default function YoneticiRaporuDetayliTalepCard({
                   }`.trim()
                 : "-";
 
+            const isEmirleri = r?.isEmirleri ?? r?.IsEmirleri ?? [];
+            const belgeler = r?.belgeler ?? r?.Belgeler ?? [];
             const onaycilar = r?.onaycilarIlk4 ?? r?.OnaycilarIlk4 ?? [];
-            const dosyaVarMi = r?.dosyaVarMi ?? r?.DosyaVarMi ?? false;
 
             const teklif =
               r?.enDusukToplamTeklif ?? r?.EnDusukToplamTeklif ?? null;
@@ -208,20 +183,20 @@ export default function YoneticiRaporuDetayliTalepCard({
                 }}
                 className="cursor-pointer border-b border-zinc-100 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/40"
               >
-                <td className="px-2 py-[2px]">{globalIndex}</td>
+                <td className="px-2 py-[4px]">{globalIndex}</td>
 
-                <td className="px-2 py-[2px] whitespace-nowrap">
+                <td className="px-2 py-[4px] whitespace-nowrap">
                   {formatDateTR(tarih)}
                 </td>
 
-                <td className="px-2 py-[2px] font-semibold whitespace-nowrap">
+                <td className="px-2 py-[4px] font-semibold whitespace-nowrap">
                   TL-{safeText(id)}
                   <div className="text-[9px] text-zinc-500">
                     {safeText(talepCinsi)}
                   </div>
                 </td>
 
-                <td className="px-2 py-[2px] min-w-[150px]">
+                <td className="px-2 py-[4px] min-w-[150px]">
                   <div className="font-semibold text-zinc-800 dark:text-zinc-100">
                     {safeText(siteAdi)}
                   </div>
@@ -230,19 +205,13 @@ export default function YoneticiRaporuDetayliTalepCard({
                   </div>
                 </td>
 
-                <td className="px-2 py-[2px]">
+                <td className="px-2 py-[4px]">
                   <div className="max-w-[360px] line-clamp-2">
                     {safeText(aciklama)}
                   </div>
                 </td>
 
-                <td className="px-2 py-[2px]">
-                  <div className="max-w-[260px] line-clamp-2 text-[10px] text-zinc-600 dark:text-zinc-300">
-                    {not4 ? safeText(not4) : "—"}
-                  </div>
-                </td>
-
-                <td className="px-2 py-[2px] min-w-[145px]">
+                <td className="px-2 py-[4px] min-w-[145px]">
                   {teklif ? (
                     <div
                       title={`${safeText(teklifTedarikci)} - ${formatMoneyTR(
@@ -263,7 +232,30 @@ export default function YoneticiRaporuDetayliTalepCard({
                   )}
                 </td>
 
-                <td className="px-2 py-[2px] whitespace-nowrap">
+                <td className="px-2 py-[4px] min-w-[120px]">
+                  <div className="grid grid-cols-2 gap-1">
+                    {onaycilar.slice(0, 4).map((o, idx) => {
+                      const ad = safeText(o.adSoyad ?? o.AdSoyad);
+                      const durum = o.durum ?? o.Durum ?? "";
+                      const renk = durum === "Onaylandi"
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/35 dark:text-emerald-200"
+                        : durum === "Reddedildi"
+                          ? "bg-red-100 text-red-700 dark:bg-red-900/35 dark:text-red-200"
+                          : durum === "Beklemede"
+                            ? "bg-amber-100 text-amber-700 dark:bg-amber-900/35 dark:text-amber-200"
+                            : "bg-zinc-200 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-100";
+                      const durumAd = { Onaylandi: "Onaylandı", Reddedildi: "Reddedildi", Beklemede: "Beklemede" }[durum] || "Belirtilmedi";
+                      return (
+                        <span key={idx} title={`${ad} - ${durumAd}`} className={`truncate rounded px-1 py-[1px] text-[9px] font-semibold ${renk}`}>
+                          {ad.split(/\s+/)[0]}
+                        </span>
+                      );
+                    })}
+                    {!onaycilar.length && <span className="text-zinc-400">-</span>}
+                  </div>
+                </td>
+
+                <td className="px-2 py-[4px] whitespace-nowrap">
                   <span
                     className={`rounded-full px-2 py-[1px] font-semibold ${satinAlindiClass(
                       not1
@@ -274,54 +266,51 @@ export default function YoneticiRaporuDetayliTalepCard({
                   </span>
                 </td>
 
-                <td className="px-2 py-[2px] min-w-[165px]">
-                  {onaycilar?.length ? (
-                    <div className="grid grid-cols-2 gap-[3px] max-w-[160px]">
-                      {onaycilar.slice(0, 4).map((o, idx) => {
-                        const ad =
-                          typeof o === "string"
-                            ? o
-                            : o?.adSoyad ?? o?.AdSoyad ?? o?.ad ?? o?.Ad ?? "-";
-
-                        const durum =
-                          typeof o === "string"
-                            ? ""
-                            : o?.durum ?? o?.Durum ?? "Beklemede";
-
-                        return (
-                          <div
-                            key={idx}
-                            title={`${safeText(ad)} - ${safeText(durum)}`}
-                            className="flex items-center gap-[4px] rounded-md border border-zinc-200 bg-zinc-50 px-1.5 py-[2px] dark:border-zinc-700 dark:bg-zinc-800"
-                          >
-                            <span
-                              className={`h-[7px] w-[7px] shrink-0 rounded-full ${onayDurumClass(
-                                durum
-                              )}`}
-                            />
-                            <span className="truncate text-[9px] font-medium text-zinc-700 dark:text-zinc-200">
-                              {safeText(ad)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <span className="text-zinc-400">—</span>
-                  )}
+                <td className="px-2 py-[4px] min-w-[85px]">
+                  <div className="flex flex-wrap gap-1">
+                    {isEmirleri.map((emir) => {
+                      const emirId = emir.isEmriId ?? emir.IsEmriId;
+                      const emirKod = emir.isEmriKod ?? emir.IsEmriKod;
+                      if (!emirId) return null;
+                      return (
+                        <a
+                          key={emirId}
+                          href={`/teknik/isEmriDetay/${emirId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          onAuxClick={(e) => e.stopPropagation()}
+                          title={`İş Emri ID: ${emirId}`}
+                          className="cursor-pointer rounded border border-sky-200 bg-sky-50 px-1 py-[1px] font-semibold text-sky-700 hover:underline dark:border-sky-800 dark:bg-sky-900/35 dark:text-sky-200"
+                        >
+                          {emirKod || `#${emirId}`}
+                        </a>
+                      );
+                    })}
+                  </div>
                 </td>
 
-                <td className="px-2 py-[2px]">
-                  <span
-                    className={`rounded-full px-2 py-[1px] font-semibold ${dosyaClass(
-                      dosyaVarMi
-                    )}`}
-                  >
-                    {dosyaChip(dosyaVarMi)}
-                  </span>
+
+                <td className="px-2 py-[4px] min-w-[130px]">
+                  <div className="grid grid-cols-2 gap-x-1 gap-y-[2px]">
+                    {belgeler.slice(0, 4).map((belge, idx) => {
+                      const ad = String(belge.dosyaAdi ?? belge.DosyaAdi ?? "").trim();
+                      if (!ad) return null;
+                      return (
+                        <span
+                          key={belge.id ?? belge.Id ?? idx}
+                          title={ad}
+className="whitespace-nowrap rounded border border-amber-200 bg-amber-50 px-1 py-[1px] text-[9px] font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-900/35 dark:text-amber-200"                        >
+                          {Array.from(ad).slice(-12).join("")}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </td>
 
-                <td className="px-2 py-[2px] whitespace-nowrap">
+                
+
+                <td className="px-2 py-[4px] whitespace-nowrap">
                   <span
                     className={`rounded-full px-2 py-[1px] font-semibold ${surecClass(
                       not5

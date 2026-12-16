@@ -1,7 +1,3 @@
-
-
-
-
 //pages/teknik/isEmriDetay/[id].jsx
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useState } from "react";
@@ -21,10 +17,9 @@ import IsEmriDetayDosyalar from "../../../components/isEmriDetay/IsEmriDetayDosy
 import IsEmriDetayPersoneller from "../../../components/isEmriDetay/IsEmriDetayPersoneller";
 import IsEmriDetayMalzemeler from "../../../components/isEmriDetay/IsEmriDetayMalzemeler";
 import IsEmriDetaySurecDurumlari from "@/components/isEmriDetay/IsEmriDetaySurecDurumlari";
+import IsEmriDetayCiktiDurumu from "@/components/isEmriDetay/IsEmriDetayCiktiDurumu";
+import IsEmriDetayTalepDosyalari from "@/components/isEmriDetay/IsEmriDetayTalepDosyalari";
 import KasaKayitModals from "../../../components/KasaKayitModals";
-
-
-
 
 // ✅ cookie okuma helper (client-side)
 function getCookie(name) {
@@ -57,18 +52,21 @@ export default function IsEmriDetayPage() {
     const loadTalepler = async () => {
       try {
         const data = await getDataAsync(
-          `satinalma-is-emri-esleme/is-emri/${id}/talepler`
+          `satinalma-is-emri-esleme/is-emri/${id}/talepler`,
         );
         if (!Array.isArray(data)) throw new Error("Talep listesi alınamadı.");
         if (active) setEslesenTalepler(data);
       } catch (err) {
-        if (active) setEslemeError(err?.message || "Eşleşen talepler alınamadı.");
+        if (active)
+          setEslemeError(err?.message || "Eşleşen talepler alınamadı.");
       } finally {
         if (active) setEslemeLoading(false);
       }
     };
     loadTalepler();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [id, router.isReady]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -91,8 +89,6 @@ export default function IsEmriDetayPage() {
 
   // ✅ Durum güncelle modal
   const [isDurumModalOpen, setIsDurumModalOpen] = useState(false);
-
-  
 
   // ✅ Cookie’den currentPersonelId çek
   useEffect(() => {
@@ -125,8 +121,6 @@ export default function IsEmriDetayPage() {
   // ✅ rol 30 ise kapat, rol yoksa açık
   const canEditPersonel = currentRol !== 30;
 
-
-
   useEffect(() => {
     if (!id) return;
 
@@ -149,7 +143,9 @@ export default function IsEmriDetayPage() {
         setLocalDurumKod(Number(rawDurumKod) || 0);
       } catch (err) {
         console.error("İş emri detay yüklenirken hata:", err);
-        setError(err?.message || "İş emri detayları alınırken bir hata oluştu.");
+        setError(
+          err?.message || "İş emri detayları alınırken bir hata oluştu.",
+        );
       } finally {
         setLoading(false);
       }
@@ -157,8 +153,6 @@ export default function IsEmriDetayPage() {
 
     load();
   }, [id]);
-
-  
 
   // ✅ progress (0-100)
   const progress = useMemo(() => {
@@ -172,20 +166,41 @@ export default function IsEmriDetayPage() {
     return "bg-emerald-500";
   }, [progress]);
 
+  const refreshRecord = async () => {
+    const data = await getDataAsync(`is-emirleri/${id}`);
+    if (!data) throw new Error("İş emri detayları alınamadı.");
+    setRecord(data);
+    setLocalDurumKod(
+      Number(
+        data?.durumKod ??
+          data?.DurumKod ??
+          data?.emirleriDurumuKod ??
+          data?.EmirleriDurumuKod ??
+          data?.emirleriDurumu ??
+          0,
+      ) || 0,
+    );
+  };
 
-
-
-  
+  const handleCiktiUpdated = (sonuc) => {
+    setRecord((prev) => ({
+      ...prev,
+      ciktiAlindiMi: sonuc.ciktiAlindiMi,
+      CiktiAlindiMi: sonuc.ciktiAlindiMi,
+    }));
+  };
 
   const handleDurumUpdated = (newKod) => {
     setLocalDurumKod(Number(newKod) || 0);
   };
 
   const handlePrint = () => {
-  window.open(`/teknik/isEmriDetay/print/${id}`, "_blank", "noopener,noreferrer");
-};
-
-
+    window.open(
+      `/teknik/isEmriDetay/print/${id}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
 
   if (loading) {
     return (
@@ -231,11 +246,6 @@ export default function IsEmriDetayPage() {
     malzemeler = [],
     notlar = [],
   } = record;
-
-
- 
-
-    
 
   return (
     <>
@@ -285,7 +295,7 @@ export default function IsEmriDetayPage() {
               </div>
 
               {/* İstersen butonların durduğu mini satır (mobilde taşma olmaz) */}
-              <div className="flex w-full items-center justify-end gap-2">
+              <div className="flex w-full flex-wrap items-center justify-end gap-2">
                 {currentRol === 90 && (
                   <button
                     type="button"
@@ -296,6 +306,14 @@ export default function IsEmriDetayPage() {
                     💼 Kasa Kaydı
                   </button>
                 )}
+
+                <IsEmriDetayCiktiDurumu
+                  isEmriId={isEmriId}
+                  ciktiAlindiMi={
+                    record?.ciktiAlindiMi ?? record?.CiktiAlindiMi ?? false
+                  }
+                  onUpdated={handleCiktiUpdated}
+                />
 
                 <button
                   type="button"
@@ -380,42 +398,40 @@ export default function IsEmriDetayPage() {
                   <>
                     {kod}
 
-<span className="ml-3 inline-flex flex-wrap items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-zinc-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-zinc-200">
-  <span>Eşleşen Talep</span>
+                    <span className="ml-3 inline-flex flex-wrap items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-zinc-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-zinc-200">
+                      <span>Eşleşen Talep</span>
 
-  {eslesenTalepler.map((talep) => {
-    const talepId = talep.id ?? talep.Id;
+                      {eslesenTalepler.map((talep) => {
+                        const talepId = talep.id ?? talep.Id;
 
-    if (!talepId) return null;
+                        if (!talepId) return null;
 
-    return (
-      <a
-        key={talepId}
-        href={getTalepDetayUrl(talepId)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 font-bold text-zinc-900 transition hover:text-emerald-700 hover:underline dark:text-zinc-100 dark:hover:text-emerald-400"
-      >
-        #{talepId}
-
-        <svg
-          className="h-3 w-3"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"
-          />
-        </svg>
-      </a>
-    );
-  })}
-</span>
-
+                        return (
+                          <a
+                            key={talepId}
+                            href={getTalepDetayUrl(talepId)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-zinc-900 transition hover:text-emerald-700 hover:underline dark:text-zinc-100 dark:hover:text-emerald-400"
+                          >
+                            #{talepId}
+                            <svg
+                              className="h-3 w-3"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={1.5}
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"
+                              />
+                            </svg>
+                          </a>
+                        );
+                      })}
+                    </span>
                   </>
                 ) : (
                   kod
@@ -442,7 +458,10 @@ export default function IsEmriDetayPage() {
               aciklama={aciklama}
               aciklama_2={aciklama_2}
             />
-            <IsEmriDetaySurecDurumlari record={record} />
+            <IsEmriDetaySurecDurumlari
+              record={record}
+              onUpdated={refreshRecord}
+            />
 
             {/* ALT GRID */}
             <section className="mt-3 grid gap-3 lg:grid-cols-[1.7fr,1.3fr]">
@@ -456,6 +475,7 @@ export default function IsEmriDetayPage() {
                   dosyalar={dosyalar}
                   onAddFile={() => setIsBelgeModalOpen(true)}
                 />
+                <IsEmriDetayTalepDosyalari isEmriId={isEmriId} />
                 <IsEmriDetayPersoneller
                   personeller={personeller}
                   onEdit={

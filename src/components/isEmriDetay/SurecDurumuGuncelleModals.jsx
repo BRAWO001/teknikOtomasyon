@@ -1,251 +1,260 @@
-// src/components/isEmriDetay/SurecDurumuGuncelleModals.jsx
-import { useEffect, useMemo, useState } from "react";
-import { postDataAsync } from "@/utils/apiService";
-import { getCookie as getClientCookie } from "@/utils/cookieService";
 
-const DURUM_OPTIONS = [
-  { value: "", label: "Seçiniz..." },
-  { value: "İncelemede", label: "İncelemede" },
-  { value: "Kontrol Ediliyor", label: "Kontrol Ediliyor" },
-  { value: "Tamamlandı", label: "Tamamlandı" },
+import { useState } from "react";
+import { getCookie as getClientCookie } from "@/utils/cookieService";
+import { postDataAsync } from "@/utils/apiService";
+
+const DURUM_SECENEKLERI = [
+  "İncelemede",
+  "Kontrol Edildi",
+  "Tamamlandı",
 ];
 
-export default function SurecDurumuGuncelleModals({
-  isOpen,
+const DURUM_RENKLERI = {
+  "İncelemede":
+    "border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
+
+  "Kontrol Edildi":
+    "border-blue-400 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300",
+
+  "Tamamlandı":
+    "border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300",
+};
+
+export default function SurecDurumuGuncelleModals(props) {
+  if (!props.isOpen) return null;
+
+  return (
+    <SurecDurumuModalIcerik
+      key={`${props.isEmriId}-${props.alan}`}
+      {...props}
+    />
+  );
+}
+
+function SurecDurumuModalIcerik({
   onClose,
   isEmriId,
-  alan, // "PROJE" | "OP_TEK" | "OP_GEN"
+  alan,
   alanTitle,
   initialDurum,
   initialNot,
+  onSaved,
 }) {
-  const [personel, setPersonel] = useState(null);
+  const [durum, setDurum] = useState(
+    DURUM_SECENEKLERI.includes(initialDurum)
+      ? initialDurum
+      : "İncelemede"
+  );
 
-  const [durum, setDurum] = useState("");
-  const [not, setNot] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState("");
+  const [not, setNot] = useState(initialNot ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  // ✅ Cookie’den personel oku
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!isOpen) return;
+  const handleSave = async () => {
+    if (saving) return;
 
     try {
-      const personelCookie = getClientCookie("PersonelUserInfo");
-      if (personelCookie) {
-        const parsed = JSON.parse(personelCookie);
-        const p = parsed?.personel ?? parsed;
-        setPersonel(p);
+      setSaving(true);
+      setError("");
+
+      const raw = getClientCookie("PersonelUserInfo");
+
+      if (!raw) {
+        throw new Error("Personel bilgisi bulunamadı.");
       }
-    } catch (e) {
-      console.error("PersonelUserInfo parse error:", e);
-      setPersonel(null);
-    }
-  }, [isOpen]);
 
-  // ✅ Modal açılınca initial doldur
-  useEffect(() => {
-    if (!isOpen) return;
-    setDurum(((initialDurum ?? "").toString() || "").trim());
-    setNot((initialNot ?? "").toString());
-    setErr("");
-  }, [isOpen, initialDurum, initialNot]);
+      const parsed = JSON.parse(raw);
+      const personel = parsed?.personel ?? parsed;
 
-  // ✅ ESC ile kapatma
-  useEffect(() => {
-    if (!isOpen) return;
-    const handler = (e) => e.key === "Escape" && onClose?.();
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [isOpen, onClose]);
-
-  // ✅ RolKod normalize
-  const rolKod = useMemo(() => {
-    if (!personel) return null;
-
-    const rk1 = personel?.rolKod ?? personel?.RolKod ?? null;
-    if (rk1 != null && !isNaN(Number(rk1))) return Number(rk1);
-
-    const r2 = personel?.rol ?? personel?.Rol ?? null;
-    if (r2 != null && !isNaN(Number(r2))) return Number(r2);
-
-    const s = (r2 ?? "").toString().toLowerCase();
-    if (s.includes("proje") && s.includes("yonet")) return 40;
-    if ((s.includes("teknik") && s.includes("mudur")) || s.includes("operasyon"))
-      return 90;
-
-    return null;
-  }, [personel]);
-
-  // ✅ Alan bazında yetki
-  const canEditThisAlan = useMemo(() => {
-    if (!alan) return false;
-    if (alan === "PROJE") return rolKod === 40;
-    if (alan === "OP_TEK" || alan === "OP_GEN") return rolKod === 90;
-    return false;
-  }, [alan, rolKod]);
-
-  const personelId = useMemo(() => {
-    const pid = personel?.id ?? personel?.Id ?? null;
-    return pid ? Number(pid) : null;
-  }, [personel]);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErr("");
-
-    if (!isEmriId) return setErr("isEmriId bulunamadı.");
-    if (!alan) return setErr("Alan seçilmedi.");
-    if (!personelId) return setErr("Personel bilgisi bulunamadı (cookie).");
-    if (!canEditThisAlan) return setErr("Bu alanı güncelleme yetkiniz yok.");
-
-    try {
-      setLoading(true);
-
-      const payload = {
-        personelId,
-        alan,
-        durum: (durum ?? "").toString().trim() || null,
-        not: (not ?? "").toString().trim() || null,
-      };
-
-      await postDataAsync(`is-emirleri/${isEmriId}/surec`, payload);
-
-      // ✅ Kaydet başarılı → modal kapansın → sayfa yenilensin
-      onClose?.();
-      window.location.reload();
-    } catch (e2) {
-      console.error("Süreç güncelle hata:", e2);
-      setErr(
-        e2?.response?.data?.message ||
-          e2?.message ||
-          "Süreç güncellenirken hata oluştu."
+      const personelId = Number(
+        personel?.id ??
+        personel?.Id ??
+        personel?.personelId ??
+        personel?.PersonelId
       );
+
+      if (!Number.isInteger(personelId) || personelId <= 0) {
+        throw new Error("Geçersiz personel bilgisi.");
+      }
+
+      if (!isEmriId || !alan) {
+        throw new Error("İş emri veya süreç alanı bulunamadı.");
+      }
+
+      if (!DURUM_SECENEKLERI.includes(durum)) {
+        throw new Error("Süreç durumu seçiniz.");
+      }
+
+      const res = await postDataAsync(
+        `is-emirleri/${isEmriId}/surec`,
+        {
+          personelId,
+          alan,
+          durum: durum.trim(),
+          not: not.trim() || null,
+        }
+      );
+
+      const savedId =
+        res?.isEmriId ?? res?.IsEmriId;
+
+      if (Number(savedId) !== Number(isEmriId)) {
+        throw new Error("Süreç güncellenemedi.");
+      }
+
+      if (onSaved) {
+        await onSaved(res);
+      }
+
+      onClose?.();
+
+    } catch (err) {
+      console.error("Süreç güncelleme hatası:", err);
+
+      const responseData = err?.response?.data;
+
+      setError(
+        responseData?.message ||
+        responseData?.Message ||
+        (typeof responseData === "string"
+          ? responseData
+          : null) ||
+        err?.message ||
+        "Süreç güncellenemedi."
+      );
+
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  if (!isOpen) return null;
-
-  const fullName = `${personel?.ad ?? personel?.Ad ?? ""} ${
-    personel?.soyad ?? personel?.Soyad ?? ""
-  }`.trim();
-
   return (
     <div
-      className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-black p-2"
-      onClick={onClose}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm"
+      onClick={() => {
+        if (!saving) onClose?.();
+      }}
     >
       <div
-        className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl dark:bg-zinc-900"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${alanTitle} süreç güncelleme`}
         onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
       >
-        <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        {/* Başlık */}
+        <div className="mb-3 flex items-start justify-between gap-2">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-              Süreç Güncelle
-            </div>
-            <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-              {alanTitle || "Süreç"} — İş Emri #{isEmriId}
+            <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              {alanTitle}
             </div>
 
-            <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Kullanıcı:{" "}
-              <span className="font-semibold">{fullName || "Bilinmeyen"}</span>{" "}
-              • RolKod: <span className="font-semibold">{rolKod ?? "-"}</span>
+            <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Süreç Durumu Güncelleme
             </div>
           </div>
 
           <button
             type="button"
+            disabled={saving}
             onClick={onClose}
-            disabled={loading}
-            className="rounded-full border border-zinc-300 bg-white px-3 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="rounded-md px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
-            Kapat
+            ✕
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 px-4 py-4">
-          {!canEditThisAlan && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-              Bu alanı güncelleme yetkiniz yok.
-              <div className="mt-1 text-[11px] opacity-80">
-                Kural: PROJE → Rol 40, OP_* → Rol 90
-              </div>
-            </div>
-          )}
+        <div className="space-y-3">
 
+          {/* Süreç Durumu */}
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
-              Durum
-            </label>
+            <div className="mb-1.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+              Süreç Durumu
+            </div>
 
-            <select
-              value={durum}
-              onChange={(e) => setDurum(e.target.value)}
-              disabled={!canEditThisAlan || loading}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:ring-zinc-50"
-            >
-              {DURUM_OPTIONS.map((o) => (
-                <option key={o.value || "empty"} value={o.value}>
-                  {o.label}
-                </option>
+            <div className="grid grid-cols-3 gap-1.5">
+              {DURUM_SECENEKLERI.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  disabled={saving}
+                  aria-pressed={durum === item}
+                  onClick={() => setDurum(item)}
+                  className={`
+                    flex items-center justify-center gap-1
+                    rounded-lg border px-1.5 py-2
+                    text-center text-[11px]
+                    font-semibold transition
+                    disabled:opacity-50
+                    ${
+                      durum === item
+                        ? DURUM_RENKLERI[item]
+                        : "border-zinc-200 bg-zinc-50 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950/40 dark:text-zinc-400"
+                    }
+                  `}
+                >
+                  <span className="text-xs">
+                    {durum === item ? "☑" : "☐"}
+                  </span>
+
+                  {item}
+                </button>
               ))}
-            </select>
-
-            {!!initialDurum &&
-              !DURUM_OPTIONS.some(
-                (x) => x.value === (initialDurum ?? "").toString().trim()
-              ) && (
-                <div className="mt-1 text-[10px] text-zinc-500 dark:text-zinc-400">
-                  Mevcut değer:{" "}
-                  <span className="font-semibold">{initialDurum}</span> 
-                </div>
-              )}
+            </div>
           </div>
 
+          {/* Süreç Notu */}
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
-              Not
+            <label
+              htmlFor="surec-notu"
+              className="mb-1 block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300"
+            >
+              Süreç Notu
             </label>
+
             <textarea
-              rows={5}
+              id="surec-notu"
               value={not}
+              disabled={saving}
               onChange={(e) => setNot(e.target.value)}
-              disabled={!canEditThisAlan || loading}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:ring-zinc-50"
-              placeholder="Detay not..."
+              rows={5}
+              placeholder="Süreç ile ilgili açıklama yazınız..."
+              className="w-full resize-y rounded-xl border border-zinc-200 bg-zinc-50 p-2 text-[12px] text-zinc-800 outline-none focus:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
 
-          {err && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-              {err}
+          {/* Hata Mesajı */}
+          {error && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+            >
+              {error}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2">
+          {/* Alt Butonlar */}
+          <div className="flex justify-end gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
             <button
               type="button"
+              disabled={saving}
               onClick={onClose}
-              disabled={loading}
-              className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="rounded-lg border border-zinc-200 px-3 py-1.5 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               Vazgeç
             </button>
 
             <button
-              type="submit"
-              disabled={loading || !canEditThisAlan}
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-50 dark:text-black dark:hover:bg-zinc-200"
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className="rounded-lg bg-zinc-900 px-4 py-1.5 text-[11px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-black"
             >
-              {loading ? "Kaydediliyor..." : "Kaydet"}
+              {saving ? "Kaydediliyor..." : "Kaydet"}
             </button>
           </div>
-        </form>
+
+        </div>
       </div>
     </div>
   );

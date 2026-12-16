@@ -1,3 +1,8 @@
+
+
+
+
+
 // src/components/MalzemeEkleModals.jsx
 
 import { useEffect, useState } from "react";
@@ -20,6 +25,11 @@ export default function MalzemeEkleModals({
 }) {
   if (!isOpen) return null;
 
+  return <MalzemeEkleIcerik key={isEmriId} onClose={onClose} isOpen={isOpen} isEmriId={isEmriId} isEmriKod={isEmriKod} />;
+}
+
+function MalzemeEkleIcerik({ isOpen, onClose, isEmriId, isEmriKod }) {
+
   const [teknikTalepModalOpen, setTeknikTalepModalOpen] = useState(false);
 
   const [loadingList, setLoadingList] = useState(false);
@@ -27,6 +37,7 @@ export default function MalzemeEkleModals({
   const [malzemeler, setMalzemeler] = useState([]);
   const [pendingList, setPendingList] = useState([]);
 
+  const [deletingId, setDeletingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saveSuccess, setSaveSuccess] = useState("");
@@ -165,7 +176,35 @@ export default function MalzemeEkleModals({
     setPendingList((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const onDeleteMalzeme = async (m) => {
+    if (!isEmriId || !m.id || saving || loadingList || deletingId !== null) return;
+
+    if (!window.confirm(`"${m.malzemeAdi}" kalıcı olarak silinsin mi?`)) return;
+
+    try {
+      setDeletingId(m.id);
+      setSaveError("");
+      setSaveSuccess("");
+
+      const res = await postDataAsync("MalzemeEkle/malzeme-sil", {
+        isEmriId: Number(isEmriId),
+        malzemeId: Number(m.id),
+      });
+
+      if (!Array.isArray(res)) throw new Error("Güncel malzeme listesi alınamadı.");
+      setMalzemeler(res);
+      setSaveSuccess("Malzeme başarıyla silindi.");
+    } catch (err) {
+      console.error("Malzeme silme hatası:", err);
+      const data = err?.response?.data;
+      setSaveError(typeof data === "string" ? data : data?.message || err?.message || "Malzeme silinemedi.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const onSaveList = async () => {
+    if (saving || loadingList || deletingId !== null) return;
     setSaveError("");
     setSaveSuccess("");
 
@@ -239,6 +278,7 @@ export default function MalzemeEkleModals({
               <button
                 type="button"
                 onClick={() => setTeknikTalepModalOpen(true)}
+                  disabled={saving || deletingId !== null}
                 className="ml-2 rounded-xl border border-zinc-300 bg-emerald-600 px-3 py-2 text-[12px] font-extrabold text-white hover:bg-emerald-700"
               >
                 + Hızlı Satın Alma Talebi Oluştur
@@ -253,6 +293,7 @@ export default function MalzemeEkleModals({
           <button
             type="button"
             onClick={handleCloseAndReload}
+                  disabled={saving || deletingId !== null}
             className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
           >
             ✕
@@ -347,6 +388,14 @@ export default function MalzemeEkleModals({
                           <span className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
                             Tutar: ₺ {total.toFixed(2)}
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteMalzeme(m)}
+                            disabled={saving || loadingList || deletingId !== null}
+                            className="mt-2 rounded-md border border-red-300 bg-white px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60 dark:border-red-800 dark:bg-zinc-950 dark:text-red-300"
+                          >
+                            {deletingId === m.id ? "Siliniyor..." : "Sil"}
+                          </button>
                         </div>
                       </div>
                     );
@@ -553,6 +602,7 @@ export default function MalzemeEkleModals({
                 <button
                   type="button"
                   onClick={onClose}
+                  disabled={saving || deletingId !== null}
                   className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-900"
                 >
                   Kapat
@@ -561,7 +611,7 @@ export default function MalzemeEkleModals({
                 <button
                   type="button"
                   onClick={onSaveList}
-                  disabled={saving || pendingList.length === 0}
+                  disabled={saving || loadingList || deletingId !== null || pendingList.length === 0}
                   className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 dark:bg-emerald-500 dark:hover:bg-emerald-400"
                 >
                   {saving ? "Kaydediliyor..." : "Listeyi Kaydet"}
