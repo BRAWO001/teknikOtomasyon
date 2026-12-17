@@ -61,8 +61,6 @@ export default function IsEmriDetaySurecDurumlari({
 
   const canEditProje = rolKod === 40;
   const canEditOp = rolKod === 90;
-
-  // İdari Müdür rolü şimdilik 90
   const canEditIdari = rolKod === 90;
 
   const fmt = (v) => {
@@ -139,29 +137,6 @@ export default function IsEmriDetaySurecDurumlari({
     },
 
     {
-      alan: "OP_GEN",
-      title: "Operasyon Genel Müdür",
-      tone: "amber",
-      canEdit: canEditOp,
-
-      durum: fmt(
-        pick(
-          record,
-          "operasyonGenelMudurSurecDurumu",
-          "OperasyonGenelMudurSurecDurumu"
-        )
-      ),
-
-      not: fmt(
-        pick(
-          record,
-          "operasyonGenelMudurSurecNotu",
-          "OperasyonGenelMudurSurecNotu"
-        )
-      ),
-    },
-
-    {
       alan: "IDARI",
       title: "İdari Müdür",
       tone: "violet",
@@ -180,6 +155,29 @@ export default function IsEmriDetaySurecDurumlari({
           record,
           "idariMudurSurecNotu",
           "IdariMudurSurecNotu"
+        )
+      ),
+    },
+
+    {
+      alan: "OP_GEN",
+      title: "Operasyon Genel Müdür",
+      tone: "amber",
+      canEdit: canEditOp,
+
+      durum: fmt(
+        pick(
+          record,
+          "operasyonGenelMudurSurecDurumu",
+          "OperasyonGenelMudurSurecDurumu"
+        )
+      ),
+
+      not: fmt(
+        pick(
+          record,
+          "operasyonGenelMudurSurecNotu",
+          "OperasyonGenelMudurSurecNotu"
         )
       ),
     },
