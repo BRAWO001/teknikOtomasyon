@@ -183,6 +183,7 @@ export default function IsEmriDetayPage() {
   };
 
   const handleCiktiUpdated = (sonuc) => {
+    if (currentRol !== 90) return;
     setRecord((prev) => ({
       ...prev,
       ciktiAlindiMi: sonuc.ciktiAlindiMi,
@@ -195,6 +196,7 @@ export default function IsEmriDetayPage() {
   };
 
   const handlePrint = () => {
+    if (currentRol !== 90) return;
     window.open(
       `/teknik/isEmriDetay/print/${id}`,
       "_blank",
@@ -307,13 +309,15 @@ export default function IsEmriDetayPage() {
                   </button>
                 )}
 
-                <IsEmriDetayCiktiDurumu
+                {currentRol === 90 && (
+                  <IsEmriDetayCiktiDurumu
                   isEmriId={isEmriId}
                   ciktiAlindiMi={
                     record?.ciktiAlindiMi ?? record?.CiktiAlindiMi ?? false
                   }
                   onUpdated={handleCiktiUpdated}
                 />
+                )}
 
                 <button
                   type="button"
@@ -375,7 +379,8 @@ export default function IsEmriDetayPage() {
                   Ana Sayfa
                 </button>
 
-                <button
+                {currentRol === 90 && (
+                  <button
                   type="button"
                   onClick={handlePrint}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-200 px-3 py-1.5 text-[11px] font-semibold text-zinc-900 transition hover:bg-zinc-300 
@@ -383,6 +388,7 @@ export default function IsEmriDetayPage() {
                 >
                   Yazdır
                 </button>
+                )}
               </div>
             </div>
           </div>
