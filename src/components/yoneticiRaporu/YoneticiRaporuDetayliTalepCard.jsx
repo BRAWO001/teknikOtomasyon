@@ -1,5 +1,6 @@
 // components/yoneticiRaporu/YoneticiRaporuDetayliTalepCard.jsx
 import React, { useMemo } from "react";
+import { BayrakIcon, YaziciIcon } from "./TalepTakipIcons";
 
 function safeText(v) {
   if (v === null || v === undefined) return "-";
@@ -88,6 +89,7 @@ function surecClass(not5) {
 }
 
 export default function YoneticiRaporuDetayliTalepCard({
+  takipYetkili = false,
   data = [],
   page = 1,
   pageSize = 25,
@@ -95,6 +97,7 @@ export default function YoneticiRaporuDetayliTalepCard({
   const headers = useMemo(
     () => [
       "No",
+      ...(takipYetkili ? ["Bayrak", "Çıktı"] : []),
       "Tarih",
       "Talep",
       "Site / Talep Eden",
@@ -106,7 +109,7 @@ export default function YoneticiRaporuDetayliTalepCard({
       "Belge",
       "Süreç",
     ],
-    []
+    [takipYetkili]
   );
 
   const openNewTab = (href) => {
@@ -184,6 +187,14 @@ export default function YoneticiRaporuDetayliTalepCard({
                 className="cursor-pointer border-b border-zinc-100 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/40"
               >
                 <td className="px-2 py-[4px]">{globalIndex}</td>
+                {takipYetkili && <>
+                <td className="px-2 py-[4px]">
+                  {(r?.bayrakRengi ?? r?.BayrakRengi) == null ? "—" : <BayrakIcon renk={Number(r?.bayrakRengi ?? r?.BayrakRengi)} />}
+                </td>
+                <td className="px-2 py-[4px]">
+                  {(r?.ciktiAlindiMi ?? r?.CiktiAlindiMi) == null ? "—" : <YaziciIcon aktif={(r?.ciktiAlindiMi ?? r?.CiktiAlindiMi) === true} />}
+                </td>
+                </>}
 
                 <td className="px-2 py-[4px] whitespace-nowrap">
                   {formatDateTR(tarih)}

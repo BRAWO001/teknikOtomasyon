@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getDataAsync, postDataAsync } from "@/utils/apiService";
 import { getCookie as getClientCookie } from "@/utils/cookieService";
 import Head from "next/head";
+import SatinAlmaTakipPanel from "@/components/yoneticiRaporu/SatinAlmaTakipPanel";
 import SatinalmaTalepYazdir from "@/components/satinalma/SatinalmaTalepYazdir";
 
 import SatinalmaShareLinkBar from "@/components/SatinalmaShareLinkBar";
@@ -520,6 +521,13 @@ const DosyaTile = ({ d, mode }) => {
             </button>
           </div>
         </div>
+
+        {/* KİŞİSEL TAKİP VE ÇIKTI DURUMU */}
+        {currentRol === 90 && (
+          <div className="mb-3">
+            <SatinAlmaTakipPanel key={id} satinAlmaId={id} />
+          </div>
+        )}
 
         {/* PAYLAŞIM LINK */}
         <SatinalmaShareLinkBar

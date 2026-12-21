@@ -1,8 +1,10 @@
 // pages/detayliTaleplerRaporu.jsx
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { getDataAsync } from "@/utils/apiService";
+import { getCookie as getClientCookie } from "@/utils/cookieService";
+import { BayrakIcon, YaziciIcon, BAYRAK_RENKLERI } from "@/components/yoneticiRaporu/TalepTakipIcons";
 
 import YoneticiRaporuDetayliTalepCard from "@/components/yoneticiRaporu/YoneticiRaporuDetayliTalepCard";
 import SonYorumOzetMiniPanel from "@/components/yoneticiRaporu/SonYorumOzetMiniPanel";
@@ -70,7 +72,7 @@ function getDefaultRange() {
   const today = new Date();
   const startDate = new Date(today);
 
-  startDate.setMonth(startDate.getMonth() - 3);
+  startDate.setMonth(startDate.getMonth() - 6);
 
   return {
     startDate: toDateInputValue(startDate),
@@ -117,6 +119,9 @@ export default function DetayliTaleplerRaporuPage() {
   const [items, setItems] = useState([]);
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [takipUyarisi, setTakipUyarisi] = useState("");
+  const requestId = useRef(0);
 
   /*
    * Sayfalama
@@ -132,6 +137,7 @@ export default function DetayliTaleplerRaporuPage() {
    * Filtreler
    */
 
+  const [gelismisAcik, setGelismisAcik] = useState(false);
   const [siteId, setSiteId] = useState("");
   const [talepCinsi, setTalepCinsi] = useState("");
   const [teknikTalep, setTeknikTalep] = useState("");
@@ -153,6 +159,18 @@ export default function DetayliTaleplerRaporuPage() {
    * "false" => Tamamlanmadı
    */
   const [tamamlandi, setTamamlandi] = useState("");
+  const [takipYetkili, setTakipYetkili] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = getClientCookie("PersonelUserInfo");
+      const personel = raw ? JSON.parse(raw) : null;
+      setTakipYetkili(Number(personel?.rol ?? personel?.Rol) === 90);
+    } catch (err) {
+      console.error("PersonelUserInfo parse error:", err);
+    }
+  }, []);
+  const [bayrakRengi, setBayrakRengi] = useState("");
+  const [ciktiAlindi, setCiktiAlindi] = useState("");
 
   const [talepNo, setTalepNo] = useState("");
   const [notArama, setNotArama] = useState("");
@@ -212,6 +230,9 @@ export default function DetayliTaleplerRaporuPage() {
       queryParams.set("tamamlandi", tamamlandi);
     }
 
+    if (takipYetkili && bayrakRengi !== "") queryParams.set("bayrakRengi", bayrakRengi);
+    if (takipYetkili && ciktiAlindi !== "") queryParams.set("ciktiAlindi", ciktiAlindi);
+
     if (notArama.trim()) {
       queryParams.set("notArama", notArama.trim());
     }
@@ -246,6 +267,9 @@ export default function DetayliTaleplerRaporuPage() {
     teknikTalep,
     satinAlindi,
     tamamlandi,
+    takipYetkili,
+    bayrakRengi,
+    ciktiAlindi,
     notArama,
     onayciAdi,
     talepEdenAdi,
@@ -258,11 +282,22 @@ export default function DetayliTaleplerRaporuPage() {
    */
 
   async function loadData() {
+    const currentRequest = ++requestId.current;
     setLoading(true);
+    setLoadError("");
+    setTakipUyarisi("");
+    let timer;
 
     try {
-      const response = await getDataAsync(endpoint);
+      const response = await Promise.race([
+        getDataAsync(endpoint),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("API 30 saniye içinde yanıt vermedi.")), 30000);
+        }),
+      ]);
+      if (currentRequest !== requestId.current) return;
       const normalizedResponse = normalizePagedResponse(response);
+      setTakipUyarisi(response?.takipUyarisi ?? response?.TakipUyarisi ?? "");
 
       setItems(normalizedResponse.items);
       setTotalPages(normalizedResponse.totalPages);
@@ -273,11 +308,12 @@ export default function DetayliTaleplerRaporuPage() {
         error
       );
 
-      setItems([]);
-      setTotalPages(1);
-      setTotalCount(0);
+      if (currentRequest !== requestId.current) return;
+      const status = error?.response?.status;
+      setLoadError(status ? `API hatası (HTTP ${status}).` : error?.message || "API isteği başarısız.");
     } finally {
-      setLoading(false);
+      clearTimeout(timer);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   }
 
@@ -328,6 +364,7 @@ export default function DetayliTaleplerRaporuPage() {
 
   useEffect(() => {
     loadData();
+    return () => { requestId.current++; };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint]);
@@ -345,6 +382,8 @@ export default function DetayliTaleplerRaporuPage() {
 
     setSatinAlindi("");
     setTamamlandi("");
+    setBayrakRengi("");
+    setCiktiAlindi("");
 
     setTalepNo("");
     setNotArama("");
@@ -366,28 +405,22 @@ export default function DetayliTaleplerRaporuPage() {
   };
 
   return (
-    <div className="space-y-2 p-2">
-      <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="space-y-1 bg-zinc-50/70 p-1 sm:p-1.5 dark:bg-zinc-950/40">
+      <div className="flex flex-col gap-0.5 rounded-lg border border-zinc-200 bg-white p-1.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         {/* Başlık ve butonlar */}
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-0.5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+            <div className="text-base font-semibold tracking-tight text-zinc-800 dark:text-zinc-100">
               Detaylı Talepler Raporu
             </div>
 
-            <div className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
+            <div className="mt-0 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
               {totalCount} kayıt • Sayfa: {page}/{totalPages}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-start gap-1.5 lg:justify-end">
-            <button
-              type="button"
-              onClick={() => router.push("/satinalma/onayBekleyen")}
-              className="cursor-pointer rounded-md border border-yellow-300 bg-yellow-200 px-2 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-yellow-300 dark:border-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-100 dark:hover:bg-yellow-900/60"
-            >
-              Onayımı Bekleyen Talepler
-            </button>
+          <div className="flex flex-wrap items-center justify-start gap-1 lg:justify-end">
+            
 
             <SonYorumOzetMiniPanel take={50} stickyTop={8} />
 
@@ -415,22 +448,31 @@ export default function DetayliTaleplerRaporuPage() {
               Filtreleri Sıfırla
             </button>
 
-            <button
-              type="button"
-              onClick={refresh}
-              disabled={loading}
-              className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-200 dark:hover:bg-emerald-900/45"
-            >
-              {loading ? "Yükleniyor..." : "Yenile"}
-            </button>
+
           </div>
         </div>
 
-        {/* Filtreler */}
-        <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+        {/* Kompakt arama alanı */}
+        <div className="flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50/60 p-0.5 dark:border-blue-900/60 dark:bg-blue-950/20">
+          <div className="min-w-0 flex-1">
+
+            <div className="relative">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-500"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4" strokeLinecap="round"/></svg>
+              <input id="notArama" aria-label="Not, açıklama veya yorumlarda ara" type="text" value={notArama}
+                onChange={(event) => { setNotArama(event.target.value); setPage(1); }}
+                placeholder="Not, açıklama veya yorumlarda kelime ara..."
+                className="h-8 w-full rounded-lg border border-blue-200 bg-white pl-9 pr-9 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-blue-900 dark:bg-zinc-950 dark:text-zinc-100" />
+              {notArama && <button type="button" aria-label="Aramayı temizle" onClick={() => { setNotArama(""); setPage(1); }} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">×</button>}
+            </div>
+          </div>
+
+        </div>
+
+        {/* Kompakt filtre alanı */}
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-5">
           {/* Talep numarası */}
           <div className="min-w-0 flex flex-col gap-0.5">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
+            <label className="text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
               Talep No Ara
             </label>
             <input
@@ -442,13 +484,13 @@ export default function DetayliTaleplerRaporuPage() {
               }}
               placeholder="Talep numarası..."
               title="Talep numarası aramasında tarih filtresi uygulanmaz."
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
 
           {/* Site */}
           <div className="min-w-0 flex flex-col gap-0.5">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
+            <label className="text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
               Site
             </label>
 
@@ -458,7 +500,7 @@ export default function DetayliTaleplerRaporuPage() {
                 setSiteId(event.target.value);
                 setPage(1);
               }}
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             >
               <option value="">Tümü</option>
 
@@ -488,7 +530,7 @@ export default function DetayliTaleplerRaporuPage() {
 
           {/* Talep cinsi */}
           <div className="min-w-0 flex flex-col gap-0.5">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
+            <label className="text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
               Talep Cinsi
             </label>
 
@@ -498,7 +540,7 @@ export default function DetayliTaleplerRaporuPage() {
                 setTalepCinsi(event.target.value);
                 setPage(1);
               }}
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             >
               <option value="">Tümü</option>
 
@@ -510,107 +552,9 @@ export default function DetayliTaleplerRaporuPage() {
             </select>
           </div>
 
-          {/* Satın alma durumu */}
-          <div className="min-w-0 flex flex-col gap-0.5">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
-              Satın Alma Durumu
-            </label>
-
-            <select
-              value={satinAlindi}
-              onChange={(event) => {
-                setSatinAlindi(event.target.value);
-                setPage(1);
-              }}
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            >
-              {SATIN_ALMA_DURUM_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Tamamlanma durumu */}
-          <div className="min-w-0 flex flex-col gap-0.5">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
-              Tamamlanma Durumu
-            </label>
-
-            <select
-              value={tamamlandi}
-              onChange={(event) => {
-                setTamamlandi(event.target.value);
-                setPage(1);
-              }}
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            >
-              {TAMAMLANMA_DURUM_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Onaycı */}
-          <div className="min-w-0 flex flex-col gap-0.5">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
-              Onaycı Ara
-            </label>
-
-            <input
-              type="text"
-              value={onayciAdi}
-              onChange={(event) => {
-                setOnayciAdi(event.target.value);
-                setPage(1);
-              }}
-              placeholder="Onaycı adı..."
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            />
-          </div>
-
-          {/* Talebi açan */}
-          <div className="min-w-0 flex flex-col gap-0.5">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
-              Talebi Açan Ara
-            </label>
-
-            <input
-              type="text"
-              value={talepEdenAdi}
-              onChange={(event) => {
-                setTalepEdenAdi(event.target.value);
-                setPage(1);
-              }}
-              placeholder="Talebi açan kişi..."
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            />
-          </div>
-
-          {/* Not ve yorum arama */}
-          <div className="min-w-0 flex flex-col gap-0.5 sm:col-span-2 lg:col-span-2">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
-              Not / Yorum Ara
-            </label>
-
-            <input
-              type="text"
-              value={notArama}
-              onChange={(event) => {
-                setNotArama(event.target.value);
-                setPage(1);
-              }}
-              placeholder="Notlar, açıklama ve yorumlarda ara..."
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            />
-          </div>
-
           {/* Başlangıç tarihi */}
           <div className="min-w-0 flex flex-col gap-0.5">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
+            <label className="text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
               Başlangıç
             </label>
 
@@ -622,13 +566,13 @@ export default function DetayliTaleplerRaporuPage() {
                 setStart(event.target.value);
                 setPage(1);
               }}
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
 
           {/* Bitiş tarihi */}
           <div className="min-w-0 flex flex-col gap-0.5">
-            <label className="text-[10px] leading-none text-zinc-500 dark:text-zinc-400">
+            <label className="text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
               Bitiş
             </label>
 
@@ -640,10 +584,145 @@ export default function DetayliTaleplerRaporuPage() {
                 setEnd(event.target.value);
                 setPage(1);
               }}
-              className="h-7 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-1.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
         </div>
+        <div className="flex flex-wrap items-center justify-start gap-1 border-t border-zinc-100 pt-1 dark:border-zinc-800">
+      {takipYetkili && (
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-[10px] font-semibold text-zinc-500">Takip</span>
+          <button type="button" onClick={() => { setBayrakRengi(""); setPage(1); }}
+            className={`rounded-md border px-2 py-1 text-[11px] ${bayrakRengi === "" ? "border-blue-500 bg-blue-50 dark:bg-zinc-800" : "border-zinc-300 dark:border-zinc-700"}`}>
+            Tümü
+          </button>
+          {BAYRAK_RENKLERI.map(({ value, label }) => (
+            <button key={value} type="button" title={label} aria-label={label}
+              aria-pressed={bayrakRengi === String(value)}
+              onClick={() => { setBayrakRengi(old => old === String(value) ? "" : String(value)); setPage(1); }}
+              className={`rounded-md border p-0.5 ${bayrakRengi === String(value) ? "border-blue-500 bg-blue-50 dark:bg-zinc-800" : "border-zinc-300 dark:border-zinc-700"}`}>
+              <BayrakIcon renk={value} size={16} />
+            </button>
+          ))}
+          <span className="mx-1 h-5 w-px bg-zinc-200 dark:bg-zinc-700" aria-hidden="true" />
+          {[{ value: "true", label: "Çıktı alındı" }, { value: "false", label: "Çıktı alınmadı" }].map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              title={label}
+              aria-label={label}
+              aria-pressed={ciktiAlindi === value}
+              onClick={() => { setCiktiAlindi(old => old === value ? "" : value); setPage(1); }}
+              className={`rounded-md border p-0.5 transition hover:bg-zinc-100 dark:hover:bg-zinc-800 ${ciktiAlindi === value ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500 dark:bg-zinc-800" : "border-zinc-300 dark:border-zinc-700"}`}
+            >
+              <YaziciIcon aktif={value === "true"} size={16} />
+            </button>
+          ))}
+        </div>
+      )}
+
+          <button type="button" onClick={refresh} disabled={loading} aria-label="Talepleri yenile" title="Mevcut filtrelerle talepleri yenile" className="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md bg-blue-600 px-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 8a7 7 0 0 1 12-2l2 6M4 12l2 6a7 7 0 0 0 12-2"/></svg>
+            <span>{loading ? "Yükleniyor" : "Yenile"}</span>
+          </button>
+
+          <button type="button" aria-expanded={gelismisAcik} onClick={() => setGelismisAcik(v => !v)} className="ml-auto inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-2 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor"/></svg>
+            Diğer filtreler
+            {[satinAlindi, tamamlandi, onayciAdi, talepEdenAdi, teknikTalep].filter(Boolean).length > 0 && <span className="rounded-full bg-blue-100 px-1.5 text-blue-700">{[satinAlindi, tamamlandi, onayciAdi, talepEdenAdi, teknikTalep].filter(Boolean).length}</span>}
+            <span aria-hidden="true">{gelismisAcik ? "−" : "+"}</span>
+          </button>
+        </div>
+        {gelismisAcik && (
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-50 p-1 sm:grid-cols-3 xl:grid-cols-5 dark:bg-zinc-950/60">
+          {/* Satın alma durumu */}
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <label className="text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
+              Satın Alma Durumu
+            </label>
+
+            <select
+              value={satinAlindi}
+              onChange={(event) => {
+                setSatinAlindi(event.target.value);
+                setPage(1);
+              }}
+              className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            >
+              {SATIN_ALMA_DURUM_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Tamamlanma durumu */}
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <label className="text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
+              Tamamlanma Durumu
+            </label>
+
+            <select
+              value={tamamlandi}
+              onChange={(event) => {
+                setTamamlandi(event.target.value);
+                setPage(1);
+              }}
+              className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            >
+              {TAMAMLANMA_DURUM_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Onaycı */}
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <label className="text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
+              Onaycı Ara
+            </label>
+
+            <input
+              type="text"
+              value={onayciAdi}
+              onChange={(event) => {
+                setOnayciAdi(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Onaycı adı..."
+              className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            />
+          </div>
+
+          {/* Talebi açan */}
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <label className="text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
+              Talebi Açan Ara
+            </label>
+
+            <input
+              type="text"
+              value={talepEdenAdi}
+              onChange={(event) => {
+                setTalepEdenAdi(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Talebi açan kişi..."
+              className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            />
+          </div>
+
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <label className="text-[10px] font-medium text-zinc-500">Teknik Talep</label>
+            <select value={teknikTalep} onChange={e => { setTeknikTalep(e.target.value); setPage(1); }} className="h-7 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
+              {TEKNIK_TALEP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+          </div>
+        )}
       </div>
 
       {/* Liste başlığı ve sayfalama */}
@@ -690,7 +769,13 @@ export default function DetayliTaleplerRaporuPage() {
       </div>
 
       {/* Sonuç bulunamadı */}
-      {!loading && items.length === 0 && (
+      {takipUyarisi && <div role="alert" className="text-amber-600 text-sm">{takipUyarisi}</div>}
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+          {loadError} — Yenile butonu ile tekrar deneyebilirsiniz.
+        </div>
+      )}
+      {!loading && !loadError && items.length === 0 && (
         <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
           Seçilen filtrelere uygun talep bulunamadı.
         </div>
@@ -699,6 +784,7 @@ export default function DetayliTaleplerRaporuPage() {
       {/* Talep kartları */}
       {items.length > 0 && (
         <YoneticiRaporuDetayliTalepCard
+          takipYetkili={takipYetkili}
           data={items}
           page={page}
           pageSize={pageSize}
