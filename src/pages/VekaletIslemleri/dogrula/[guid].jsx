@@ -54,6 +54,17 @@ export default function VekaletDogrulamaPage() {
   const [data, setData] = useState(null);
   const [qr, setQr] = useState("");
   const [qrError, setQrError] = useState("");
+  const [imza, setImza] = useState("");
+
+  useEffect(() => {
+    setImza("");
+    if (!router.isReady || !validGuid(guid)) return;
+    try {
+      const key = `eos-vekalet-imza:${guid.replace(/-/g, "").toLowerCase()}`;
+      const image = sessionStorage.getItem(key);
+      if (image?.startsWith("data:image/png;base64,")) setImza(image);
+    } catch { /* Geçici tarayıcı deposu kullanılamıyorsa belge imzasız gösterilir. */ }
+  }, [router.isReady, guid]);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -389,6 +400,15 @@ export default function VekaletDogrulamaPage() {
                   </Detail>
                 </dl>
               </Panel>
+              {imza && (
+                <Panel number="07" title="Vekâlet Verenin İmzası">
+                  <div className="print-break py-3">
+                    <img src={imza} alt="Vekâlet verenin çizdiği imza" className="h-32 max-w-full object-contain object-left" />
+                    <p className="mt-2 text-sm font-semibold">{fullname(veren)}</p>
+                    <p className="mt-1 text-xs text-slate-500">Bu imza yerel PDF çıktısına eklenmiştir; sunucu tarafından doğrulanmış imza değildir.</p>
+                  </div>
+                </Panel>
+              )}
             </>
           )
         )}

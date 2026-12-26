@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { getDataAsync, postDataAsync } from "@/utils/apiService";
 import { getCookie } from "@/utils/cookieService";
@@ -45,6 +45,90 @@ const maskPhone = (phone) => {
     : "Kayıtlı telefon";
 };
 
+function ImzaPanel({ onChange, disabled }) {
+  const canvasRef = useRef(null);
+  const pointerRef = useRef(null);
+  const [expanded, setExpanded] = useState(false);
+  const [hasInk, setHasInk] = useState(false);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const escape = (e) => { if (e.key === "Escape") setExpanded(false); };
+    window.addEventListener("keydown", escape);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", escape);
+    };
+  }, [expanded]);
+
+  function point(e) {
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    return [(e.clientX - rect.left) * canvas.width / rect.width,
+      (e.clientY - rect.top) * canvas.height / rect.height];
+  }
+  function start(e) {
+    if (disabled || pointerRef.current !== null || e.button !== 0) return;
+    e.preventDefault();
+    const canvas = canvasRef.current;
+    canvas.setPointerCapture(e.pointerId);
+    pointerRef.current = e.pointerId;
+    const ctx = canvas.getContext("2d");
+    const [x, y] = point(e);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 0.1, y);
+    ctx.stroke();
+    setHasInk(true);
+    onChange("");
+  }
+  function move(e) {
+    if (pointerRef.current !== e.pointerId) return;
+    const ctx = canvasRef.current.getContext("2d");
+    ctx.lineTo(...point(e));
+    ctx.stroke();
+  }
+  function end(e) {
+    if (pointerRef.current !== e.pointerId) return;
+    pointerRef.current = null;
+    onChange(canvasRef.current.toDataURL("image/png"));
+  }
+  function clear() {
+    const canvas = canvasRef.current;
+    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    pointerRef.current = null;
+    setHasInk(false);
+    onChange("");
+  }
+  return (
+    <div className={expanded ? "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3" : "mt-4"}>
+      <div role={expanded ? "dialog" : undefined} aria-modal={expanded ? true : undefined} aria-label="Vekâlet imzası" className={`rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900 ${expanded ? "w-full max-w-5xl max-h-[95dvh] overflow-auto" : ""}`}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">Vekâlet verenin imzası</h3>
+          <button type="button" disabled={disabled} onClick={() => setExpanded(v => !v)} className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-semibold dark:border-zinc-700">
+            {expanded ? "Pencereyi küçült" : "⛶ Pencereyi büyüt"}
+          </button>
+        </div>
+        <div className="relative overflow-hidden rounded-lg border-2 border-dashed border-zinc-300 bg-white">
+          <canvas ref={canvasRef} width={1200} height={600} aria-label="İmza çizim alanı" className="block w-full cursor-crosshair" style={{ touchAction: "none", aspectRatio: "2 / 1", maxHeight: expanded ? "65dvh" : undefined, objectFit: "fill" }} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} />
+          {!hasInk && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-zinc-400">Buraya imzanızı atınız</span>}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-zinc-500">{hasInk ? "İmza çizildi" : "Parmağınız veya fare ile imzalayınız."}</span>
+          <button type="button" disabled={disabled || !hasInk} onClick={clear} className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-semibold disabled:opacity-50 dark:border-zinc-700">İmzayı temizle</button>
+        </div>
+        {expanded && <button type="button" onClick={() => setExpanded(false)} className={`${buttonClass} mt-3 w-full`}>İmzaya dön / Tamam</button>}
+      </div>
+    </div>
+  );
+}
+
 export default function VekaletVerPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -72,6 +156,7 @@ export default function VekaletVerPage() {
   const [basvuruGuid, setBasvuruGuid] = useState("");
   const [kod, setKod] = useState("");
   const [sonuc, setSonuc] = useState(null);
+  const [imza, setImza] = useState("");
   const [epostaTercihi, setEpostaTercihi] = useState("icloud");
 
   // Backend bolumler API'sinden gelen SiteAdi ile tekil site seçenekleri oluşturulur.
@@ -282,6 +367,7 @@ export default function VekaletVerPage() {
   }
 
   async function tamamla() {
+    if (!imza) { setError("Lütfen imzanızı atınız."); return; }
     setBusy(true);
     setError("");
     try {
@@ -296,6 +382,19 @@ export default function VekaletVerPage() {
   }
 
   const vekaletLink = read(sonuc, "vekaletGuidQrLink", "VekaletGuidQrLink");
+
+  function imzaliBelgeyiAc() {
+    try {
+      const url = new URL(vekaletLink, window.location.origin);
+      const guid = String(read(sonuc, "vekaletGuidCode", "VekaletGuidCode") || "").replace(/-/g, "").toLowerCase();
+      if (url.origin !== window.location.origin || !/^[0-9a-f]{32}$/.test(guid) || !imza)
+        throw new Error("İmzalı belge için aynı siteye ait geçerli bağlantı ve imza gereklidir.");
+      sessionStorage.setItem(`eos-vekalet-imza:${guid}`, imza);
+      window.location.assign(url.href);
+    } catch (err) {
+      setError(err.message || "İmzalı belge açılamadı.");
+    }
+  }
 
   function epostaIleGonder() {
     setError("");
@@ -763,11 +862,12 @@ export default function VekaletVerPage() {
                 </h2>
                 <p className="mt-2 text-sm text-zinc-500">
                   Vekâlet henüz oluşturulmadı. İşlemi kesinleştirmek için
-                  aşağıdaki düğmeye basınız.
+                  aşağıdaki alana imzanızı atıp düğmeye basınız.
                 </p>
+                <ImzaPanel onChange={setImza} disabled={busy} />
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || !imza}
                   className={`${buttonClass} mt-4 w-full sm:w-auto`}
                   onClick={tamamla}
                 >
@@ -849,6 +949,12 @@ export default function VekaletVerPage() {
                     Gmail / iCloud / Apple Mail seçeneği cihazınızın e-posta uygulamasını açar. Cihazınız destekliyorsa Gmail veya diğer yüklü uygulamaları seçebilirsiniz.
                   </p>
                 </div>
+                {imza && <div className="mt-4 rounded-xl border border-emerald-200 bg-white p-3 dark:bg-zinc-900">
+                  <p className="text-sm font-semibold">İmza önizlemesi</p>
+                  <img src={imza} alt="Vekâlet imzası" className="mt-2 h-28 max-w-full object-contain bg-white" />
+                  <button type="button" disabled={!vekaletLink} onClick={imzaliBelgeyiAc} className={`${buttonClass} mt-3 w-full sm:w-auto`}>İmzalı PDF sayfasını aç</button>
+                  <p className="mt-2 text-xs text-zinc-500">İmza yalnızca bu sekmede PDF çıktısı için geçici olarak tutulur. Yönetim ile paylaşılan doğrulama bağlantısı imzayı içermez.</p>
+                </div>}
                 <div className="mt-4 grid gap-3 sm:flex sm:flex-wrap">
                   {read(sonuc, "vekaletGuidQrLink", "VekaletGuidQrLink") && (
                     <a
