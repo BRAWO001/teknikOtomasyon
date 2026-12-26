@@ -55,15 +55,18 @@ export default function VekaletDogrulamaPage() {
   const [qr, setQr] = useState("");
   const [qrError, setQrError] = useState("");
   const [imza, setImza] = useState("");
+  const [imzaHazir, setImzaHazir] = useState(false);
 
   useEffect(() => {
     setImza("");
+    setImzaHazir(false);
     if (!router.isReady || !validGuid(guid)) return;
     try {
       const key = `eos-vekalet-imza:${guid.replace(/-/g, "").toLowerCase()}`;
       const image = sessionStorage.getItem(key);
       if (image?.startsWith("data:image/png;base64,")) setImza(image);
-    } catch { /* Geçici tarayıcı deposu kullanılamıyorsa belge imzasız gösterilir. */ }
+      else setImzaHazir(true);
+    } catch { setImzaHazir(true); }
   }, [router.isReady, guid]);
 
   useEffect(() => {
@@ -191,7 +194,7 @@ export default function VekaletDogrulamaPage() {
             </button>
             <button
               type="button"
-              disabled={!data || !qr}
+              disabled={!data || !qr || !imzaHazir}
               onClick={() => window.print()}
               className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -400,10 +403,13 @@ export default function VekaletDogrulamaPage() {
                   </Detail>
                 </dl>
               </Panel>
+              {!imza && imzaHazir && (
+                <p className="no-print mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Bu sekmede kayıtlı imza bulunamadı. İmzalı çıktı için vekâlet oluşturduğunuz sekmeden belgeyi açınız.</p>
+              )}
               {imza && (
                 <Panel number="07" title="Vekâlet Verenin İmzası">
                   <div className="print-break py-3">
-                    <img src={imza} alt="Vekâlet verenin çizdiği imza" className="h-32 max-w-full object-contain object-left" />
+                    <img src={imza} alt="Vekâlet verenin çizdiği imza" onLoad={() => setImzaHazir(true)} onError={() => { setImza(""); setImzaHazir(true); }} className="h-40 max-w-full object-contain object-left" />
                     <p className="mt-2 text-sm font-semibold">{fullname(veren)}</p>
                     <p className="mt-1 text-xs text-slate-500">Bu imza yerel PDF çıktısına eklenmiştir; sunucu tarafından doğrulanmış imza değildir.</p>
                   </div>
