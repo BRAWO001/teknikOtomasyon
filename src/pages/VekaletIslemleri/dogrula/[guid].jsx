@@ -54,20 +54,13 @@ export default function VekaletDogrulamaPage() {
   const [data, setData] = useState(null);
   const [qr, setQr] = useState("");
   const [qrError, setQrError] = useState("");
-  const [imza, setImza] = useState("");
+  const imza = value(data, "imzaBase64") || "";
   const [imzaHazir, setImzaHazir] = useState(false);
-
+  const [imzaHatasi, setImzaHatasi] = useState(false);
   useEffect(() => {
-    setImza("");
-    setImzaHazir(false);
-    if (!router.isReady || !validGuid(guid)) return;
-    try {
-      const key = `eos-vekalet-imza:${guid.replace(/-/g, "").toLowerCase()}`;
-      const image = sessionStorage.getItem(key);
-      if (image?.startsWith("data:image/png;base64,")) setImza(image);
-      else setImzaHazir(true);
-    } catch { setImzaHazir(true); }
-  }, [router.isReady, guid]);
+    setImzaHazir(!imza);
+    setImzaHatasi(false);
+  }, [imza]);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -147,7 +140,7 @@ export default function VekaletDogrulamaPage() {
       <style jsx global>{`
         @page {
           size: A4;
-          margin: 12mm;
+          margin: 8mm;
         }
         @media print {
           html,
@@ -169,6 +162,19 @@ export default function VekaletDogrulamaPage() {
             grid-template-columns: 1fr 1fr !important;
             gap: 12px !important;
           }
+          .print-sheet { font-size: 10px !important; line-height: 1.25 !important; }
+          .print-sheet header, .print-sheet section { margin-bottom: 5px !important; padding: 5px !important; border-radius: 4px !important; }
+          .print-sheet section > div { padding: 3px 6px !important; }
+          .print-sheet section dt, .print-sheet section dd { font-size: 9px !important; margin-top: 1px !important; }
+          .print-sheet dl > div { padding: 3px 0 !important; }
+          .print-sheet h1 { font-size: 19px !important; }
+          .print-sheet h2 { font-size: 11px !important; }
+          .print-sheet p, .print-sheet td, .print-sheet th { font-size: 9px !important; line-height: 1.25 !important; margin-top: 2px !important; padding-top: 2px !important; padding-bottom: 2px !important; }
+          .print-sheet header img { width: 70px !important; height: 70px !important; }
+          .print-sheet section .signature-image { height: 65px !important; width: auto !important; }
+          .print-sheet section > div > span { width: 20px !important; height: 20px !important; }
+          .print-sheet .print-columns { gap: 5px !important; }
+          .print-sheet section { break-inside: auto !important; }
           .print-break {
             break-inside: avoid;
           }
@@ -194,7 +200,7 @@ export default function VekaletDogrulamaPage() {
             </button>
             <button
               type="button"
-              disabled={!data || !qr || !imzaHazir}
+              disabled={!data || !qr || !imzaHazir || imzaHatasi}
               onClick={() => window.print()}
               className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -404,14 +410,15 @@ export default function VekaletDogrulamaPage() {
                 </dl>
               </Panel>
               {!imza && imzaHazir && (
-                <p className="no-print mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Bu sekmede kayıtlı imza bulunamadı. İmzalı çıktı için vekâlet oluşturduğunuz sekmeden belgeyi açınız.</p>
+                <p className="no-print mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Bu vekâlet için sunucuda kayıtlı imza bulunamadı.</p>
               )}
+              {imzaHatasi && <p className="no-print text-red-700">İmza görseli yüklenemedi. Sayfayı yenileyiniz.</p>}
               {imza && (
                 <Panel number="07" title="Vekâlet Verenin İmzası">
                   <div className="print-break py-3">
-                    <img src={imza} alt="Vekâlet verenin çizdiği imza" onLoad={() => setImzaHazir(true)} onError={() => { setImza(""); setImzaHazir(true); }} className="h-40 max-w-full object-contain object-left" />
+                    <img src={imza} alt="Vekâlet verenin çizdiği imza" onLoad={() => setImzaHazir(true)} onError={() => { setImzaHatasi(true); setImzaHazir(false); }} className="signature-image h-40 max-w-full object-contain object-left" />
                     <p className="mt-2 text-sm font-semibold">{fullname(veren)}</p>
-                    <p className="mt-1 text-xs text-slate-500">Bu imza yerel PDF çıktısına eklenmiştir; sunucu tarafından doğrulanmış imza değildir.</p>
+                    <p className="mt-1 text-xs text-slate-500">SMS doğrulaması sonrasında kaydedilen el yazısı imza görselidir; nitelikli elektronik imza değildir.</p>
                   </div>
                 </Panel>
               )}

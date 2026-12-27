@@ -78,7 +78,7 @@ function ImzaPanel({ onChange, disabled }) {
     const ctx = canvas.getContext("2d");
     const [x, y] = point(e);
     ctx.strokeStyle = "#1d4ed8";
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 10;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
@@ -371,14 +371,10 @@ export default function VekaletVerPage() {
     setBusy(true);
     setError("");
     try {
-      const result = await postDataAsync("vekalet/tamamla", { basvuruGuid });
+      const result = await postDataAsync("vekalet/tamamla", { basvuruGuid, imzaBase64: imza });
       setSonuc(result);
       setStep("done");
-      try {
-        imzayiGeciciKaydet(result);
-      } catch (err) {
-        setError(`Vekâlet oluşturuldu ancak imza geçici olarak kaydedilemedi: ${err.message}. İmzalı PDF düğmesiyle tekrar deneyiniz.`);
-      }
+
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -388,30 +384,8 @@ export default function VekaletVerPage() {
 
   const vekaletLink = read(sonuc, "vekaletGuidQrLink", "VekaletGuidQrLink");
 
-  function imzayiGeciciKaydet(kayit) {
-    const link = read(kayit, "vekaletGuidQrLink", "VekaletGuidQrLink");
-    const code = read(kayit, "vekaletGuidCode", "VekaletGuidCode");
-    const guid = String(code || "").replace(/-/g, "").toLowerCase();
-    if (!/^[0-9a-f]{32}$/.test(guid) || !imza)
-      throw new Error("Geçerli belge kodu ve imza gereklidir.");
-    const url = new URL(`/VekaletIslemleri/dogrula/${encodeURIComponent(code)}`, window.location.origin);
-    if (link) {
-      const original = new URL(link, window.location.origin);
-      if (original.origin === window.location.origin &&
-          original.pathname.split("/").filter(Boolean).pop()?.replace(/-/g, "").toLowerCase() === guid) {
-        url.pathname = original.pathname;
-      }
-    }
-    sessionStorage.setItem(`eos-vekalet-imza:${guid}`, imza);
-    return url.href;
-  }
-
   function imzaliBelgeyiAc() {
-    try {
-      window.location.assign(imzayiGeciciKaydet(sonuc));
-    } catch (err) {
-      setError(err.message || "İmzalı belge açılamadı.");
-    }
+    if (vekaletLink) window.location.assign(vekaletLink);
   }
 
   function epostaIleGonder() {
@@ -579,7 +553,7 @@ export default function VekaletVerPage() {
                 <div>
                   <div className="text-xs text-zinc-500">Kayıtlı telefon</div>
                   <div className="mt-1 text-sm font-medium">
-                    {maskPhone(read(info, "telefon", "Telefon"))}
+                    {read(info, "telefon", "Telefon") || "-"}
                   </div>
                 </div>
               </div>
@@ -825,7 +799,7 @@ export default function VekaletVerPage() {
               <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm dark:border-emerald-900 dark:bg-zinc-900">
                 <h2 className="font-semibold">SMS doğrulaması</h2>
                 <p className="mt-2 text-sm text-zinc-500">
-                  {maskPhone(read(info, "telefon", "Telefon"))} numarasına
+                  {read(info, "telefon", "Telefon") || "-"} numarasına
                   gönderilen 6 karakterli harf ve rakamlardan oluşan kodu
                   giriniz. Kod 5 dakika geçerlidir.
                 </p>
@@ -971,7 +945,7 @@ export default function VekaletVerPage() {
                   <p className="text-sm font-semibold">İmza önizlemesi</p>
                   <img src={imza} alt="Vekâlet imzası" className="mt-2 h-28 max-w-full object-contain bg-white" />
                   <button type="button" disabled={!read(sonuc, "vekaletGuidCode", "VekaletGuidCode")} onClick={imzaliBelgeyiAc} className={`${buttonClass} mt-3 w-full sm:w-auto`}>İmzalı PDF sayfasını aç</button>
-                  <p className="mt-2 text-xs text-zinc-500">İmza yalnızca bu sekmede PDF çıktısı için geçici olarak tutulur. Yönetim ile paylaşılan doğrulama bağlantısı imzayı içermez.</p>
+                  <p className="mt-2 text-xs text-zinc-500">İmza sunucuda kayıtlıdır. Paylaşılan doğrulama bağlantısında da görüntülenir.</p>
                 </div>}
                 <div className="mt-4 grid gap-3 sm:flex sm:flex-wrap">
                   {read(sonuc, "vekaletGuidQrLink", "VekaletGuidQrLink") && (
