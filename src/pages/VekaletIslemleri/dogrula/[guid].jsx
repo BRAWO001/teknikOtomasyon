@@ -55,10 +55,8 @@ export default function VekaletDogrulamaPage() {
   const [qr, setQr] = useState("");
   const [qrError, setQrError] = useState("");
   const imza = value(data, "imzaBase64") || "";
-  const [imzaHazir, setImzaHazir] = useState(false);
   const [imzaHatasi, setImzaHatasi] = useState(false);
   useEffect(() => {
-    setImzaHazir(!imza);
     setImzaHatasi(false);
   }, [imza]);
 
@@ -200,8 +198,15 @@ export default function VekaletDogrulamaPage() {
             </button>
             <button
               type="button"
-              disabled={!data || !qr || !imzaHazir || imzaHatasi}
-              onClick={() => window.print()}
+              disabled={loading || !data || Boolean(error)}
+              onClick={() => {
+                const images = Array.from(document.querySelectorAll(".print-sheet img"));
+                if (!qr || imzaHatasi || images.some((img) => !img.complete || !img.naturalWidth)) {
+                  window.alert("QR kodu veya imza görseli henüz hazır değil. Lütfen sayfayı yenileyip tekrar deneyiniz.");
+                  return;
+                }
+                window.print();
+              }}
               className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               PDF olarak kaydet / Yazdır
@@ -409,14 +414,14 @@ export default function VekaletDogrulamaPage() {
                   </Detail>
                 </dl>
               </Panel>
-              {!imza && imzaHazir && (
+              {!imza && (
                 <p className="no-print mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Bu vekâlet için sunucuda kayıtlı imza bulunamadı.</p>
               )}
               {imzaHatasi && <p className="no-print text-red-700">İmza görseli yüklenemedi. Sayfayı yenileyiniz.</p>}
               {imza && (
                 <Panel number="07" title="Vekâlet Verenin İmzası">
                   <div className="print-break py-3">
-                    <img src={imza} alt="Vekâlet verenin çizdiği imza" onLoad={() => setImzaHazir(true)} onError={() => { setImzaHatasi(true); setImzaHazir(false); }} className="signature-image h-40 max-w-full object-contain object-left" />
+                    <img src={imza} alt="Vekâlet verenin çizdiği imza" onError={() => setImzaHatasi(true)} className="signature-image h-40 max-w-full object-contain object-left" />
                     <p className="mt-2 text-sm font-semibold">{fullname(veren)}</p>
                     <p className="mt-1 text-xs text-slate-500">SMS doğrulaması sonrasında kaydedilen el yazısı imza görselidir; nitelikli elektronik imza değildir.</p>
                   </div>
