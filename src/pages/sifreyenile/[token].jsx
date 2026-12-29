@@ -21,7 +21,7 @@ function normalizeToken(value) {
 function normalizeSifre(value) {
   return String(value ?? "")
     .replace(/[^0-9]/g, "")
-    .slice(0, 6);
+    .slice(0, 8);
 }
 
 function extractMessage(error, defaultMessage) {
@@ -136,9 +136,9 @@ export default function SifreYenilePage() {
     setMessage("");
     setIsError(false);
 
-    if (!/^[0-9]{6}$/.test(sifre)) {
+    if (!/^[0-9]{8}$/.test(sifre)) {
       setIsError(true);
-      setMessage("Şifreniz 6 haneli rakamlardan oluşmalıdır.");
+      setMessage("Şifreniz 8 haneli rakamlardan oluşmalıdır.");
       return;
     }
 
@@ -226,7 +226,7 @@ export default function SifreYenilePage() {
               </h1>
 
               <p className="mt-2 text-sm leading-6 text-blue-100">
-                Yeni 6 haneli giriş şifrenizi belirleyiniz.
+                Yeni 8 haneli giriş şifrenizi belirleyiniz.
               </p>
 
             </div>
@@ -273,16 +273,16 @@ export default function SifreYenilePage() {
                       name="sifre"
                       type="password"
                       inputMode="numeric"
-                      pattern="[0-9]{6}"
+                      pattern="[0-9]{8}"
                       autoComplete="new-password"
-                      maxLength={6}
+                      maxLength={8}
                       value={sifre}
                       onChange={(event) =>
                         setSifre(
                           normalizeSifre(event.target.value)
                         )
                       }
-                      placeholder="6 haneli şifreniz"
+                      placeholder="8 haneli şifreniz"
                       disabled={kaydediliyor}
                       required
                       className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-base font-semibold outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
@@ -305,9 +305,9 @@ export default function SifreYenilePage() {
                       name="sifreTekrar"
                       type="password"
                       inputMode="numeric"
-                      pattern="[0-9]{6}"
+                      pattern="[0-9]{8}"
                       autoComplete="new-password"
-                      maxLength={6}
+                      maxLength={8}
                       value={sifreTekrar}
                       onChange={(event) =>
                         setSifreTekrar(
@@ -320,7 +320,7 @@ export default function SifreYenilePage() {
                       className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-base font-semibold outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
                     />
 
-                    {sifreTekrar.length === 6 &&
+                    {sifreTekrar.length === 8 &&
                       sifre !== sifreTekrar && (
 
                         <p className="mt-2 text-xs font-medium text-red-600">
@@ -352,8 +352,8 @@ export default function SifreYenilePage() {
                     type="submit"
                     disabled={
                       kaydediliyor ||
-                      sifre.length !== 6 ||
-                      sifreTekrar.length !== 6 ||
+                      sifre.length !== 8 ||
+                      sifreTekrar.length !== 8 ||
                       sifre !== sifreTekrar
                     }
                     className="flex h-12 w-full items-center justify-center rounded-2xl bg-blue-600 px-5 text-sm font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-60"
