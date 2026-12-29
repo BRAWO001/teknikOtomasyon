@@ -211,7 +211,7 @@ export default function SifremiHatirlaPage() {
 
 
             {/* WHATSAPP ILE SIFRE YENILEME */}
-{/* 
+
             <div className="space-y-2">
 
               <button
@@ -236,7 +236,7 @@ export default function SifremiHatirlaPage() {
               </p>
 
             </div>
- */}
+
 
             {/* GIRIS EKRANINA DON */}
 

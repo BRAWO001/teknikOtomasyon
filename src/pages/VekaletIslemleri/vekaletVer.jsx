@@ -791,13 +791,13 @@ export default function VekaletVerPage() {
                   className={buttonClass}
                   onClick={smsGonder}
                 >
-                  {busy ? "SMS gönderiliyor..." : "Doğrulama SMS'i gönder"}
+                  {busy ? "SMS Ve WhatsApp mesajı gönderiliyor..." : "Doğrulama SMS'i Ve WhatsApp mesajı gönder"}
                 </button>
               </div>
             )}
             {step === "otp" && (
               <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm dark:border-emerald-900 dark:bg-zinc-900">
-                <h2 className="font-semibold">SMS doğrulaması</h2>
+                <h2 className="font-semibold">SMS ve WhatsApp doğrulaması</h2>
                 <p className="mt-2 text-sm text-zinc-500">
                   {read(info, "telefon", "Telefon") || "-"} numarasına
                   gönderilen 6 karakterli harf ve rakamlardan oluşan kodu

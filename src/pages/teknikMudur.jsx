@@ -150,6 +150,21 @@ export default function TeknikMudurPage() {
 
 
 
+  // Vekalet İşlemleri
+  const handleVekaletIslemleri = () => {
+    router.push("/VekaletIslemleri/verilenVekaletler");
+  };
+
+
+
+
+
+
+
+
+
+
+
   const handleIsEmriKasa = () => {
     router.push("/kasaKayitlari");
   };
@@ -548,6 +563,38 @@ export default function TeknikMudurPage() {
                     </svg>
                     İş Emri Kasa Raporu
                   </button>
+
+
+
+<button
+  onClick={handleVekaletIslemleri}
+  className={`group w-full justify-center cursor-pointer ${ui.btnBase} ${ui.btnSm} border border-blue-200 bg-gradient-to-r from-blue-50 to-sky-50 text-blue-800 shadow-sm hover:from-blue-100 hover:to-sky-100 dark:border-blue-900/60 dark:from-blue-950/35 dark:to-sky-950/35 dark:text-blue-200`}
+>
+  <svg
+    className={`${ui.icon} text-blue-600 dark:text-blue-300`}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    viewBox="0 0 24 24"
+  >
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <path d="M14 2v6h6M8 12h8M8 16l2 2 5-5" />
+  </svg>
+  Vekâlet İşlemleri
+</button>
+
+
+
+
+
+
+
+
+
+
+
 
                   <button
                     onClick={handleYoneticiRaporuHavuz}
